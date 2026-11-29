@@ -53,15 +53,44 @@
     <!-- ============ Място ============ -->
     <section id="location" class="page">
       <a href="#map" class="back" data-i18n="location.back"></a>
-      <h1 id="locationName"></h1>
-      <p class="muted" id="locationMeta"></p>
+      <div class="page-head">
+        <div>
+          <h1 id="locationName"></h1>
+          <p class="muted" id="locationMeta"></p>
+        </div>
+        <div class="row" id="locationActions">
+          <a class="btn primary" id="addHereBtn" data-i18n="location.addHere"></a>
+          <button class="btn" id="importBtn" hidden data-i18n="location.import"></button>
+          <button class="btn" id="editLocationBtn" hidden data-i18n="actions.edit"></button>
+          <button class="btn danger" id="deleteLocationBtn" hidden data-i18n="actions.delete"></button>
+        </div>
+      </div>
+
       <div class="card">
         <h2 data-i18n="location.latest"></h2>
         <div id="locationTable"></div>
       </div>
-      <div class="card placeholder">
-        <h2 data-i18n="location.chartTitle"></h2>
-        <p class="muted" data-i18n="soon.week3"></p>
+
+      <div class="card">
+        <div class="page-head">
+          <h2 data-i18n="location.chartTitle"></h2>
+          <div class="row">
+            <select id="chartIndicator" aria-label="indicator"></select>
+            <div class="seg" id="periodSeg">
+              <button data-days="1" data-i18n="period.day"></button>
+              <button data-days="7" data-i18n="period.week"></button>
+              <button data-days="30" data-i18n="period.month"></button>
+            </div>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="locationChart"></canvas></div>
+        <p class="muted small" data-i18n="chart.marksHint"></p>
+        <div class="stats" id="locationStats"></div>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="location.manualTitle"></h2>
+        <div id="manualList"></div>
       </div>
     </section>
 
@@ -81,27 +110,75 @@
 
     <!-- ============ Сигнали ============ -->
     <section id="alerts" class="page">
-      <h1 data-i18n="alerts.title"></h1>
-      <p class="muted" data-i18n="alerts.subtitle"></p>
-      <div class="card placeholder"><p data-i18n="soon.week3"></p></div>
+      <div class="page-head">
+        <div>
+          <h1 data-i18n="alerts.title"></h1>
+          <p class="muted" data-i18n="alerts.subtitle"></p>
+        </div>
+        <button class="btn primary" id="runCheckBtn" hidden data-i18n="alerts.runCheck"></button>
+      </div>
+      <div class="row filters">
+        <div class="seg" id="severitySeg">
+          <button data-sev="" data-i18n="alerts.all"></button>
+          <button data-sev="danger" data-i18n="severity.danger"></button>
+          <button data-sev="warning" data-i18n="severity.warning"></button>
+        </div>
+        <label class="check"><input type="checkbox" id="onlyOpen"> <span data-i18n="alerts.onlyOpen"></span></label>
+      </div>
+      <div id="alertsList" class="alerts-grid"></div>
     </section>
 
-    <!-- ============ Добави измерване ============ -->
+    <!-- ============ Добави ============ -->
     <section id="add" class="page">
       <h1 data-i18n="add.title"></h1>
       <div class="card narrow" id="addNeedLogin" hidden>
         <p data-i18n="add.needLogin"></p>
         <a class="btn primary" href="#login" data-i18n="nav.login"></a>
       </div>
-      <form class="card narrow" id="measurementForm" novalidate hidden>
-        <label><span data-i18n="add.location"></span><select name="location" id="addLocation"></select></label>
-        <label><span data-i18n="add.indicator"></span><select name="indicator" id="addIndicator"></select></label>
-        <label><span data-i18n="add.value"></span><input name="value" type="number" step="0.1" inputmode="decimal"></label>
-        <label><span data-i18n="add.time"></span><input name="measuredAt" type="datetime-local"></label>
-        <label><span data-i18n="add.note"></span><textarea name="note" rows="2" maxlength="300" data-i18n-placeholder="add.notePlaceholder"></textarea></label>
-        <button type="submit" class="btn primary" disabled data-i18n="add.save"></button>
-        <p class="muted small" data-i18n="soon.week3save"></p>
-      </form>
+
+      <div id="addForms" hidden>
+        <div class="tabs narrow">
+          <button type="button" data-add-tab="measurement" data-i18n="add.tabMeasurement"></button>
+          <button type="button" data-add-tab="location" data-i18n="add.tabLocation"></button>
+        </div>
+
+        <!-- Ново измерване -->
+        <form class="card narrow" id="measurementForm" novalidate>
+          <label><span data-i18n="add.location"></span><select name="location" id="addLocation"></select></label>
+          <label><span data-i18n="add.indicator"></span><select name="indicator" id="addIndicator"></select>
+            <small class="field-error" data-error-for="indicator"></small></label>
+          <label><span data-i18n="add.value"></span> <span class="muted small" id="addRange"></span>
+            <input name="value" type="text" inputmode="decimal" autocomplete="off">
+            <small class="field-error" data-error-for="value"></small></label>
+          <label><span data-i18n="add.time"></span><input name="measuredAt" type="datetime-local">
+            <small class="field-error" data-error-for="measuredAt"></small></label>
+          <label><span data-i18n="add.note"></span><textarea name="note" rows="2" maxlength="300" data-i18n-placeholder="add.notePlaceholder"></textarea>
+            <small class="field-error" data-error-for="note"></small></label>
+          <p class="field-error" data-error-for="form"></p>
+          <button type="submit" class="btn primary" data-i18n="add.save"></button>
+          <p class="muted small" data-i18n="add.unverifiedHint"></p>
+        </form>
+
+        <!-- Ново място -->
+        <form class="card narrow" id="locationForm" novalidate hidden>
+          <label><span data-i18n="add.locName"></span><input name="name" maxlength="100">
+            <small class="field-error" data-error-for="name"></small></label>
+          <label><span data-i18n="add.locDescription"></span><textarea name="description" rows="2" maxlength="500"></textarea>
+            <small class="field-error" data-error-for="description"></small></label>
+          <label><span data-i18n="add.locType"></span>
+            <select name="type"><option value="outdoor" data-i18n="location.outdoor"></option><option value="indoor" data-i18n="location.indoor"></option></select></label>
+          <p class="muted small" data-i18n="add.pickHint"></p>
+          <div id="pickerMap"></div>
+          <div class="row two">
+            <label><span data-i18n="add.lat"></span><input name="latitude" inputmode="decimal">
+              <small class="field-error" data-error-for="latitude"></small></label>
+            <label><span data-i18n="add.lon"></span><input name="longitude" inputmode="decimal">
+              <small class="field-error" data-error-for="longitude"></small></label>
+          </div>
+          <p class="field-error" data-error-for="form"></p>
+          <button type="submit" class="btn primary" data-i18n="add.saveLocation"></button>
+        </form>
+      </div>
     </section>
 
     <!-- ============ Вход / регистрация ============ -->
@@ -125,6 +202,19 @@
       </form>
     </section>
   </main>
+
+  <!-- Прозорец за редакция (използва се за измерване и за място) -->
+  <dialog id="editDialog">
+    <form id="editForm" method="dialog" novalidate>
+      <h2 id="editTitle"></h2>
+      <div id="editFields"></div>
+      <p class="field-error" data-error-for="form"></p>
+      <div class="row end">
+        <button type="button" class="btn" id="editCancel" data-i18n="actions.cancel"></button>
+        <button type="submit" class="btn primary" data-i18n="actions.save"></button>
+      </div>
+    </form>
+  </dialog>
 
   <footer class="footer" data-i18n="footer"></footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

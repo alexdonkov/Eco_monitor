@@ -51,3 +51,32 @@ export function renderLegend(el, indicator) {
     : BANDS.map(b => `<span><i style="background:${b.color}"></i>${t(b.key)}</span>`).join('')
       + `<span><i class="sq"></i>${t('map.clubLegend')}</span>`;
 }
+
+/* ---------- Малка карта за избор на координати (Седмица 3) ---------- */
+let picker = null, pickerMarker = null;
+
+/**
+ * Карта във формата „Ново място“: клик → onPick(lat, lon).
+ * Създава се веднъж; при повторно отваряне само се преоразмерява.
+ */
+export function initPickerMap(containerId, onPick) {
+  if (!picker) {
+    picker = L.map(containerId).setView([42.75, 25.3], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18, attribution: '&copy; OpenStreetMap',
+    }).addTo(picker);
+    picker.on('click', e => {
+      const { lat, lng } = e.latlng;
+      setPickerPoint(lat, lng);
+      onPick(lat, lng);
+    });
+  }
+  setTimeout(() => picker.invalidateSize(), 0);
+  return picker;
+}
+
+export function setPickerPoint(lat, lon) {
+  if (!picker || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
+  if (pickerMarker) pickerMarker.setLatLng([lat, lon]);
+  else pickerMarker = L.marker([lat, lon]).addTo(picker);
+}
