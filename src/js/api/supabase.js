@@ -1,5 +1,6 @@
 // ===== Връзка със Supabase (Алекс) =====
 // Всички заявки към базата минават оттук — останалият код не знае за Supabase.
+// Правата (кой какво може) се проверяват от RLS в базата, не тук.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 
@@ -12,7 +13,15 @@ async function run(query) {
   return data;
 }
 
-/* ---------- Вход и регистрация ---------- */
+/** id на вписания потребител (нужен за created_by). */
+async function currentUserId() {
+  const { data } = await supabase.auth.getSession();
+  const id = data.session?.user?.id;
+  if (!id) throw new Error('not_logged_in');
+  return id;
+}
+
+/* ================= Вход и регистрация ================= */
 
 export function signUp(email, password, displayName) {
   // display_name отива в raw_user_meta_data → тригерът handle_new_user създава профила
@@ -36,19 +45,40 @@ export function getProfile(userId) {
   return run(supabase.from('profiles').select('display_name, role').eq('id', userId).single());
 }
 
-/* ---------- Данни ---------- */
+/* ================= Показатели ================= */
 
 export function getIndicators() {
   return run(supabase.from('indicators').select('*').order('id'));
 }
 
+/* ================= Места — CRUD ================= */
+
 export function getLocations() {
-  return run(supabase.from('locations').select('id, name, description, latitude, longitude, type').order('name'));
+  return run(supabase.from('locations').select('id, name, description, latitude, longitude, type, created_by').order('name'));
 }
 
 export function getLocation(id) {
   return run(supabase.from('locations').select('*').eq('id', id).single());
 }
+
+export async function addLocation({ name, description, latitude, longitude, type }) {
+  const created_by = await currentUserId();
+  return run(supabase.from('locations')
+    .insert({ name, description: description || null, latitude, longitude, type, created_by })
+    .select().single());
+}
+
+export function updateLocation(id, changes) {
+  // RLS: само създателят или ръководител. Ако няма права, Supabase връща 0 реда → .single() дава грешка.
+  return run(supabase.from('locations').update(changes).eq('id', id).select().single());
+}
+
+export function deleteLocation(id) {
+  // Измерванията на мястото се изтриват автоматично (ON DELETE CASCADE)
+  return run(supabase.from('locations').delete().eq('id', id).select());
+}
+
+/* ================= Измервания — CRUD ================= */
 
 /** Последната стойност на един показател за всички места (изглед latest_measurements). */
 export function getLatestByIndicator(code) {
@@ -58,4 +88,102 @@ export function getLatestByIndicator(code) {
 /** Последните стойности на всички показатели за едно място. */
 export function getLatestForLocation(locationId) {
   return run(supabase.from('latest_measurements').select('indicator_id, code, value, measured_at, source, verified').eq('location_id', locationId));
+}
+
+/** Поредица за графиката: едно място, един показател, от дадена дата нататък. */
+export function getSeries(locationId, indicatorId, fromIso) {
+  return run(supabase.from('measurements')
+    .select('id, value, measured_at, source, verified')
+    .eq('location_id', locationId).eq('indicator_id', indicatorId)
+    .gte('measured_at', fromIso)
+    .order('measured_at')
+    .limit(1000));   // Supabase връща най-много 1000 реда на заявка
+}
+
+/** Предишното измерване от СЪЩИЯ източник преди даден момент (за проверка на прага при нов запис). */
+export async function getPrevious(locationId, indicatorId, source, beforeIso) {
+  const rows = await run(supabase.from('measurements')
+    .select('id, value, measured_at')
+    .eq('location_id', locationId).eq('indicator_id', indicatorId).eq('source', source)
+    .lt('measured_at', beforeIso)
+    .order('measured_at', { ascending: false })
+    .limit(1));
+  return rows[0] ?? null;
+}
+
+/** Всички измервания на едно място от дадена дата (за проверката за сигнали). */
+export function getLocationMeasurements(locationId, indicatorIds, fromIso) {
+  return run(supabase.from('measurements')
+    .select('id, indicator_id, source, value, measured_at')
+    .eq('location_id', locationId).in('indicator_id', indicatorIds)
+    .gte('measured_at', fromIso)
+    .order('measured_at')
+    .limit(1000));
+}
+
+/** Последните ръчни измервания за едно място (за списъка с редакция). */
+export function getRecentManual(locationId, limit = 20) {
+  return run(supabase.from('measurements')
+    .select('id, indicator_id, value, measured_at, note, verified, created_by, source')
+    .eq('location_id', locationId).neq('source', 'api')
+    .order('measured_at', { ascending: false })
+    .limit(limit));
+}
+
+export async function addMeasurement({ locationId, indicatorId, value, measuredAt, note }) {
+  const created_by = await currentUserId();
+  return run(supabase.from('measurements')
+    .insert({ location_id: locationId, indicator_id: indicatorId, value, measured_at: measuredAt, note: note || null, source: 'manual', created_by })
+    .select().single());
+}
+
+export function updateMeasurement(id, changes) {
+  return run(supabase.from('measurements').update(changes).eq('id', id).select().single());
+}
+
+export function verifyMeasurement(id) {
+  // Тригерът validate_measurement позволява verified = true само на ръководител
+  return updateMeasurement(id, { verified: true });
+}
+
+export function deleteMeasurement(id) {
+  return run(supabase.from('measurements').delete().eq('id', id).select());
+}
+
+/**
+ * Записва много измервания наведнъж (импорт от Open-Meteo).
+ * ignoreDuplicates: ако вече има запис за същото място, показател, час и източник — пропуска го.
+ */
+export async function importMeasurements(rows) {
+  const created_by = await currentUserId();
+  return run(supabase.from('measurements')
+    .upsert(rows.map(r => ({ ...r, created_by })), { onConflict: 'location_id,indicator_id,measured_at,source', ignoreDuplicates: true })
+    .select('id'));
+}
+
+/* ================= Сигнали ================= */
+
+export function getAlerts({ severity = null, onlyOpen = false } = {}) {
+  let q = supabase.from('alerts')
+    .select('id, type, severity, score, details, acknowledged_at, created_at, measurement:measurements(id, value, measured_at, location_id, indicator_id)')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (severity) q = q.eq('severity', severity);
+  if (onlyOpen) q = q.is('acknowledged_at', null);
+  return run(q);
+}
+
+/** Записва сигнали; ако за измерването вече има сигнал от същия тип — пропуска го. */
+export function saveAlerts(rows) {
+  if (!rows.length) return [];
+  return run(supabase.from('alerts')
+    .upsert(rows, { onConflict: 'measurement_id,type', ignoreDuplicates: true })
+    .select('id'));
+}
+
+export async function acknowledgeAlert(id) {
+  const userId = await currentUserId();
+  return run(supabase.from('alerts')
+    .update({ acknowledged_by: userId, acknowledged_at: new Date().toISOString() })
+    .eq('id', id).select().single());
 }
