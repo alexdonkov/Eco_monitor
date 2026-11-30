@@ -200,3 +200,14 @@ insert into indicators (code, name_bg, name_en, unit, min_valid, max_valid, warn
   ('humidity',    'Относителна влажност',       'Relative humidity',             '%',     0,   100,  null, null),
   ('co2',         'Въглероден диоксид (вътре)', 'Carbon dioxide (indoor)',       'ppm',   300, 10000, 1000, 1500),
   ('noise',       'Шум',                        'Noise',                         'dB',    0,   140,  55,   70);
+
+-- =====================================================================
+-- Изглед: последното измерване за всяко място и показател (Седмица 2)
+-- security_invoker = true → важат RLS правилата на потребителя
+-- =====================================================================
+create view latest_measurements with (security_invoker = true) as
+select distinct on (m.location_id, m.indicator_id)
+  m.id, m.location_id, m.indicator_id, i.code, m.value, m.measured_at, m.source, m.verified
+from measurements m
+join indicators i on i.id = m.indicator_id
+order by m.location_id, m.indicator_id, m.measured_at desc;
