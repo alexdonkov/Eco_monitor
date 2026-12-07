@@ -4,6 +4,7 @@ import { initMap, renderMarkers, renderLegend, initPickerMap, setPickerPoint } f
 import { renderLocation, renderStats, renderManualList } from './ui/location.js';
 import { renderLineChart } from './ui/charts.js';
 import { renderAlerts } from './ui/alerts.js';
+import { filterAndSortPlaces, renderPlaces } from './ui/places.js';
 import { initAuthForm } from './ui/auth.js';
 import { clearErrors, showErrors, showFormError, nowForInput, dbErrorKey } from './ui/forms.js';
 import { indicatorName, escapeHtml, formatDateTime } from './ui/format.js';
@@ -26,6 +27,7 @@ const state = {
   current: null,                          // { loc, latest, manual } на отворената страница „Място“
   chart: { indicatorId: null, days: 7 },
   alertsFilter: { severity: '', onlyOpen: false }, alerts: [],
+  places: { query: '', sort: 'name' },
   addTab: 'measurement',
 };
 
@@ -88,7 +90,13 @@ function fillMapSelect() {
   $('mapIndicator').value = state.mapIndicator;
 }
 
+/** Състояние „Зареждане…“, докато чакаме базата. */
+function showLoading(...ids) {
+  ids.forEach(id => { $(id).innerHTML = `<p class="muted loading">${t('common.loading')}</p>`; });
+}
+
 async function showMap() {
+  if (!Object.keys(state.latest).length) showLoading('placesList');
   const map = initMap('mapContainer');
   setTimeout(() => map.invalidateSize(), 0);      // Leaflet трябва да знае размера след показване
   const rows = await api.getLatestByIndicator(state.mapIndicator);
@@ -101,7 +109,18 @@ function drawMap() {
   if (!indicator) return;
   renderMarkers(state.locations.filter(l => l.type === 'outdoor'), state.latest, indicator);
   renderLegend($('mapLegend'), indicator);
+  drawPlaces();
 }
+
+/** Списъкът под картата: търсене + подреждане по име или по стойността на избрания показател. */
+function drawPlaces() {
+  const indicator = state.indicators.find(i => i.code === state.mapIndicator);
+  if (!indicator) return;
+  const places = filterAndSortPlaces(state.locations, state.latest, state.places.query, state.places.sort);
+  renderPlaces($('placesList'), places, state.latest, indicator);
+}
+$('placeSearch').addEventListener('input', e => { state.places.query = e.target.value; drawPlaces(); });
+$('placeSort').addEventListener('change', e => { state.places.sort = e.target.value; drawPlaces(); });
 
 $('mapIndicator').addEventListener('change', e => {
   state.mapIndicator = e.target.value;
@@ -111,6 +130,7 @@ $('mapIndicator').addEventListener('change', e => {
 /* ================= Място ================= */
 
 async function showLocation(id) {
+  if (state.current?.loc.id !== id) showLoading('locationTable', 'manualList');
   const [loc, latest, manual] = await Promise.all([
     api.getLocation(id), api.getLatestForLocation(id), api.getRecentManual(id),
   ]);
@@ -300,6 +320,7 @@ async function showAlerts() {
   $('runCheckBtn').hidden = !state.user;
   document.querySelectorAll('#severitySeg button').forEach(b => b.classList.toggle('active', b.dataset.sev === state.alertsFilter.severity));
   $('onlyOpen').checked = state.alertsFilter.onlyOpen;
+  showLoading('alertsList');
   state.alerts = await api.getAlerts({ severity: state.alertsFilter.severity || null, onlyOpen: state.alertsFilter.onlyOpen });
   drawAlerts();
 }

@@ -153,3 +153,14 @@ dialog::backdrop { background: rgba(20,35,28,.45); }
   .table td.actions { white-space: normal; }
   .row.two { grid-template-columns: 1fr; }
 }
+
+/* ===== Седмица 3 — списък с места ===== */
+#placeSearch { width: 220px; margin: 0; }
+#placeSort { width: auto; margin: 0; }
+.places { display: flex; flex-direction: column; }
+.place-row { display: grid; grid-template-columns: 14px 1fr auto 120px; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.place-row:hover { background: #f6f9f7; }
+.place-time { text-align: right; }
+.loading { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .4; } }
+@media (max-width: 600px) { .place-row { grid-template-columns: 14px 1fr auto; } .place-time { display: none; } #placeSearch { width: 100%; } }

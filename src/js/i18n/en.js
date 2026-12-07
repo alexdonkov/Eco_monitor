@@ -13,6 +13,8 @@ export default {
     clubLegend: 'eco-club',
   },
   bands: { veryGood: 'Very good', good: 'Good', moderate: 'Moderate', bad: 'Poor', veryBad: 'Very poor' },
+  places: { title: 'All places', search: 'Search by name…', sortName: 'By name (A–Z)', sortWorst: 'Highest values first', sortBest: 'Lowest values first', none: 'No places match your search.' },
+  common: { loading: 'Loading…' },
   severity: { ok: 'Normal', warning: 'Warning', danger: 'Danger' },
   source: { api: 'Open-Meteo (model)', manual: 'Eco-club (manual)', classroom_sensor: 'Classroom sensor' },
   period: { day: '24 h', week: '7 days', month: '30 days' },

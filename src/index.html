@@ -48,6 +48,20 @@
         <div id="mapContainer"></div>
         <div id="mapLegend" class="legend"></div>
       </div>
+      <div class="card">
+        <div class="page-head">
+          <h2 data-i18n="places.title"></h2>
+          <div class="row">
+            <input id="placeSearch" type="search" data-i18n-placeholder="places.search" aria-label="search">
+            <select id="placeSort" aria-label="sort">
+              <option value="name" data-i18n="places.sortName"></option>
+              <option value="worst" data-i18n="places.sortWorst"></option>
+              <option value="best" data-i18n="places.sortBest"></option>
+            </select>
+          </div>
+        </div>
+        <div id="placesList" class="places"></div>
+      </div>
     </section>
 
     <!-- ============ Място ============ -->

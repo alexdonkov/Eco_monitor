@@ -13,6 +13,8 @@ export default {
     clubLegend: 'екоклуб',
   },
   bands: { veryGood: 'Много добро', good: 'Добро', moderate: 'Умерено', bad: 'Лошо', veryBad: 'Много лошо' },
+  places: { title: 'Всички места', search: 'Търсене по име…', sortName: 'По име (А–Я)', sortWorst: 'Най-високи стойности първо', sortBest: 'Най-ниски стойности първо', none: 'Няма места, които отговарят на търсенето.' },
+  common: { loading: 'Зареждане…' },
   severity: { ok: 'Нормално', warning: 'Внимание', danger: 'Опасно' },
   source: { api: 'Open-Meteo (модел)', manual: 'Екоклуб (ръчно)', classroom_sensor: 'Сензор в клас' },
   period: { day: '24 ч', week: '7 дни', month: '30 дни' },
