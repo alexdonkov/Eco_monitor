@@ -211,3 +211,12 @@ select distinct on (m.location_id, m.indicator_id)
 from measurements m
 join indicators i on i.id = m.indicator_id
 order by m.location_id, m.indicator_id, m.measured_at desc;
+
+-- =====================================================================
+-- Вътрешните функции не се извикват през API (/rest/v1/rpc/...) — препоръка от Supabase Security Advisor.
+-- Тригерите продължават да работят: EXECUTE не се проверява при задействане на тригер.
+-- =====================================================================
+revoke execute on function handle_new_user() from public, anon, authenticated;
+revoke execute on function validate_measurement() from public, anon, authenticated;
+revoke execute on function is_leader() from public, anon;          -- използва се в RLS за вписани потребители
+grant execute on function is_leader() to authenticated;
