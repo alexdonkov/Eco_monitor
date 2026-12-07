@@ -1,0 +1,7 @@
+# Настройки за публикуване в Netlify (https://www.netlify.com)
+# Приложението е обикновен HTML/CSS/JS — няма компилиране.
+# Единствената стъпка преди публикуване: създаване на src/js/config.js
+# от променливите SUPABASE_URL и SUPABASE_ANON_KEY (задават се в Netlify, не в GitHub).
+[build]
+  publish = "src"
+  command = "node scripts/make-config.mjs"
