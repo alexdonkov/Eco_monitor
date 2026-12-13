@@ -191,3 +191,5 @@ details.why p { background: var(--bg); padding: 8px 10px; border-radius: 8px; ma
 .table-wrap input { width: 80px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; }
 .nowrap { white-space: nowrap; }
 @media (max-width: 600px) { .rel-row { grid-template-columns: 1fr 48px; } .rel-row .rel-bar { grid-column: 1 / -1; grid-row: 2; } }
+#compareForm > .row:last-child { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+#compareForm > .row:last-child select { width: auto; margin: 0; }

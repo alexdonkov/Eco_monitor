@@ -28,6 +28,7 @@ HTML5 · CSS3 · JavaScript (ES6+) · Supabase (PostgreSQL, Auth, RLS) · Leafle
 ├── docs/                    — RESEARCH, PROJECT_PLAN, PRODUCT_SPEC, ER диаграма, макети, отчети
 ├── src/                     — кодът на приложението
 ├── tests/                   — 40 автоматични теста (node tests/run.mjs или tests/index.html)
+├── presentation/            — презентация за защитата (PPTX и PDF)
 ├── scripts/make-config.mjs  — създава config.js при публикуване
 ├── netlify.toml             — настройки за Netlify
 

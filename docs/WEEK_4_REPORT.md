@@ -55,7 +55,7 @@
 **Commits (Етап 4):**
 [31429fc](https://github.com/alexdonkov/Eco_monitor/commit/31429fc) алгоритъм v2 + 40 теста + SQL за админ панела ·
 [a233f57](https://github.com/alexdonkov/Eco_monitor/commit/a233f57) Сравнение, Проветряване, „Защо?“, тенденция, надеждност, админ панел ·
-*[добави commit-а с документацията]*
+[e5366ff](https://github.com/alexdonkov/Eco_monitor/commit/e5366ff) документация
 
 **Мое решение и защо:** *[Алекс, със свои думи — напр. защо сравняваме със същия час, а не със средното за деня]*
 
