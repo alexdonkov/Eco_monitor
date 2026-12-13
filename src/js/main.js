@@ -7,13 +7,18 @@ import { renderAlerts } from './ui/alerts.js';
 import { filterAndSortPlaces, renderPlaces } from './ui/places.js';
 import { initAuthForm } from './ui/auth.js';
 import { clearErrors, showErrors, showFormError, nowForInput, dbErrorKey } from './ui/forms.js';
-import { indicatorName, escapeHtml, formatDateTime } from './ui/format.js';
+import { indicatorName, escapeHtml, formatDateTime, formatNumber as formatNum } from './ui/format.js';
 import { summary } from './algorithm/stats.js';
-import { findThresholdAlerts } from './algorithm/anomaly.js';
+import { findThresholdAlerts, detectAnomalies, mergeEvents } from './algorithm/anomaly.js';
+import { trend } from './algorithm/trend.js';
+import { reliabilityScore } from './algorithm/reliability.js';
+import { fillCompareForm, renderComparison } from './ui/compare.js';
+import { renderVentilation } from './ui/ventilation.js';
+import { renderAdminCounts, renderUsers, renderThresholds, renderQueue } from './ui/admin.js';
 import { validateMeasurement, validateLocation, parseNumber } from './algorithm/validation.js';
 import { fetchOpenMeteo } from './api/openmeteo.js';
 
-const PAGES = ['map', 'location', 'compare', 'ventilation', 'alerts', 'add', 'login'];
+const PAGES = ['map', 'location', 'compare', 'ventilation', 'alerts', 'add', 'admin', 'login'];
 const MAP_INDICATORS = ['pm2_5', 'pm10', 'no2', 'temperature'];
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -26,7 +31,8 @@ const state = {
   user: null, profile: null,
   current: null,                          // { loc, latest, manual } на отворената страница „Място“
   chart: { indicatorId: null, days: 7 },
-  alertsFilter: { severity: '', onlyOpen: false }, alerts: [],
+  alertsFilter: { severity: '', type: '', onlyOpen: false }, alerts: [],
+  compareDone: false, ventSensorDone: false,
   places: { query: '', sort: 'name' },
   addTab: 'measurement',
 };
@@ -78,6 +84,9 @@ async function renderPage() {
     if (state.page === 'location') await showLocation(Number(state.param));
     if (state.page === 'alerts') await showAlerts();
     if (state.page === 'add') showAdd();
+    if (state.page === 'compare') await showCompare();
+    if (state.page === 'ventilation') await showVentilation();
+    if (state.page === 'admin') await showAdmin();
   } catch (err) { showError(err); }
 }
 
@@ -142,7 +151,31 @@ async function showLocation(id) {
     state.chart.indicatorId = available.find(i => state.indicatorById[i]?.warning_level != null) ?? available[0] ?? null;
   }
   drawLocation();
-  await drawChart();
+  await Promise.all([drawChart(), drawReliability()]);
+}
+
+/** Карта „Колко можем да вярваме на данните?“ — по една лента за всеки източник на това място. */
+async function drawReliability() {
+  const { loc, latest, manual } = state.current;
+  const sources = [...new Set(latest.map(m => m.source))];
+  let mismatchShare = 0;
+  if (sources.includes('manual') && manual.length) {
+    const mism = await api.getAlerts({ type: 'mismatch' });
+    const ids = new Set(mism.filter(a => a.measurement?.location_id === loc.id).map(a => a.measurement?.id));
+    mismatchShare = manual.filter(m => ids.has(m.id)).length / manual.length;
+  }
+  const verifiedShare = manual.length ? manual.filter(m => m.verified).length / manual.length : 0;
+  state.current.reliability = sources.map(source => ({ source, verifiedShare, mismatchShare, ...reliabilityScore({ source, verifiedShare, mismatchShare }) }));
+  renderReliability();
+}
+
+function renderReliability() {
+  const rows = state.current?.reliability ?? [];
+  $('reliabilityBox').innerHTML = rows.map(r => `<div class="rel-row">
+      <span>${t('source.' + r.source)}</span>
+      <div class="rel-bar"><i style="width:${r.score}%"></i></div><b>${r.score}%</b>
+      <p class="muted small rel-note">${t('reliability.' + r.source, { verified: Math.round(r.verifiedShare * 100), mismatch: Math.round(r.mismatchShare * 100) })}</p>
+    </div>`).join('') || `<p class="muted">${t('map.noData')}</p>`;
 }
 
 /** Рисува всичко без графиката (използва се и при смяна на езика). */
@@ -176,6 +209,23 @@ async function drawChart() {
   const indexById = Object.fromEntries(series.map((m, i) => [m.id, i]));
   const marks = {};
   findThresholdAlerts(series, ind).forEach(a => { marks[indexById[a.measurement_id]] = a.severity; });
+  // Алгоритъм v2: необичайните стойности (само моделните данни — те са почасови) и тенденцията
+  const modelSeries = series.filter(m => m.source === 'api');
+  const anomalies = new Set();
+  if (ind.warning_level != null && state.chart.days > 1) {
+    const from7 = new Date(Date.now() - (state.chart.days + 7) * DAY_MS).toISOString();
+    const history = (await api.getSeries(state.current.loc.id, ind.id, from7)).filter(m => m.source === 'api');
+    mergeEvents(detectAnomalies(history, { minDiff: ind.warning_level * 0.4 }))
+      .forEach(e => { if (indexById[e.measurement_id] != null) anomalies.add(indexById[e.measurement_id]); });
+  }
+  const tr = state.chart.days > 1 ? trend(modelSeries.length ? modelSeries : series) : null;
+  let trendLine = null;
+  if (tr) {
+    const firstDay = Math.floor(new Date(series[0].measured_at).getTime() / DAY_MS);
+    trendLine = series.map(m => tr.intercept + tr.slope * (new Date(m.measured_at).getTime() / DAY_MS - firstDay - 0.5));
+  }
+  state.current.trend = { tr, unit: ind.unit };
+  renderTrend();
 
   const values = series.map(m => Number(m.value));
   const timeFormat = state.chart.days === 1
@@ -184,9 +234,18 @@ async function drawChart() {
   renderLineChart('locationChart', {
     labels: series.map(m => new Date(m.measured_at).toLocaleString(document.documentElement.lang === 'bg' ? 'bg-BG' : 'en-GB', timeFormat)),
     values, label: indicatorName(ind), unit: ind.unit,
-    warning: ind.warning_level, danger: ind.danger_level, marks,
+    warning: ind.warning_level, danger: ind.danger_level, marks, anomalies, trendLine,
   });
   renderStats($('locationStats'), summary(values), ind.unit);
+}
+
+function renderTrend() {
+  const { tr, unit } = state.current?.trend ?? {};
+  if (state.chart.days === 1) { $('trendBox').innerHTML = ''; return; }
+  $('trendBox').innerHTML = tr
+    ? `<b>${t('trend.title')}: ${t('trend.' + tr.direction)}</b><br><span class="small">${t('trend.detail', {
+        change: (tr.changePct > 0 ? '+' : '') + formatNum(tr.changePct, 0), days: tr.days, slope: formatNum(tr.slope, 2), unit, r2: formatNum(tr.r2, 2) })}</span>`
+    : `<span class="small">${t('trend.none')}</span>`;
 }
 
 $('chartIndicator').addEventListener('change', e => {
@@ -234,8 +293,8 @@ $('importBtn').addEventListener('click', async () => {
       .filter(r => r.value >= byCode[r.code].min_valid && r.value <= byCode[r.code].max_valid)
       .map(r => ({ location_id: loc.id, indicator_id: byCode[r.code].id, value: r.value, measured_at: r.measured_at, source: 'api' }));
     const inserted = await api.importMeasurements(rows);
-    const alerts = await checks.checkLocation(loc.id, state.indicators, 3);
-    toast('location.imported', { n: inserted.length, alerts });
+    const c = await checks.checkLocation(loc, state.indicators, 3, { locations: state.locations });
+    toast('location.imported', { n: inserted.length, alerts: c.threshold + c.anomaly + c.mismatch });
     await showLocation(loc.id);
   } catch (err) {
     showError(err);
@@ -319,9 +378,10 @@ function openEditDialog({ title, fields, validate, save }) {
 async function showAlerts() {
   $('runCheckBtn').hidden = !state.user;
   document.querySelectorAll('#severitySeg button').forEach(b => b.classList.toggle('active', b.dataset.sev === state.alertsFilter.severity));
+  document.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('active', b.dataset.type === state.alertsFilter.type));
   $('onlyOpen').checked = state.alertsFilter.onlyOpen;
   showLoading('alertsList');
-  state.alerts = await api.getAlerts({ severity: state.alertsFilter.severity || null, onlyOpen: state.alertsFilter.onlyOpen });
+  state.alerts = await api.getAlerts({ severity: state.alertsFilter.severity || null, type: state.alertsFilter.type || null, onlyOpen: state.alertsFilter.onlyOpen });
   drawAlerts();
 }
 
@@ -333,6 +393,10 @@ function drawAlerts() {
 
 document.querySelectorAll('#severitySeg button').forEach(b => b.addEventListener('click', () => {
   state.alertsFilter.severity = b.dataset.sev;
+  showAlerts().catch(showError);
+}));
+document.querySelectorAll('#typeSeg button').forEach(b => b.addEventListener('click', () => {
+  state.alertsFilter.type = b.dataset.type;
   showAlerts().catch(showError);
 }));
 $('onlyOpen').addEventListener('change', e => { state.alertsFilter.onlyOpen = e.target.checked; showAlerts().catch(showError); });
@@ -348,11 +412,122 @@ $('runCheckBtn').addEventListener('click', async () => {
   const btn = $('runCheckBtn');
   btn.disabled = true;
   try {
-    const n = await checks.checkAll(state.locations, state.indicators, 7);
-    toast('alerts.checked', { n });
+    const counts = await checks.checkAll(state.locations, state.indicators, 7);
+    toast('alerts.checked', counts);
     await showAlerts();
   } catch (err) { showError(err); }
   finally { btn.disabled = false; }
+});
+
+/* ================= Сравнение ================= */
+
+async function showCompare() {
+  const form = $('compareForm');
+  const firstFill = !form.locA.options.length;
+  fillCompareForm(form, state.locations, state.indicators);
+  if (firstFill) {     // интересен начален пример: PM2.5 и NO₂ в първото място (общ източник — трафикът)
+    const byCode = Object.fromEntries(state.indicators.map(i => [i.code, i.id]));
+    const first = state.locations.find(l => l.type === 'outdoor') ?? state.locations[0];
+    if (first) { form.locA.value = form.locB.value = first.id; }
+    if (byCode.pm2_5) form.indA.value = byCode.pm2_5;
+    if (byCode.no2) form.indB.value = byCode.no2;
+  }
+  if (!state.compareDone) await runCompare();
+  else if (state.compareData) renderComparison('compareChart', $('compareResult'), state.compareData.a, state.compareData.b);
+}
+
+async function runCompare() {
+  const form = $('compareForm');
+  const from = new Date(Date.now() - Number(form.days.value) * DAY_MS).toISOString();
+  const pick = async s => {
+    const location = state.locationsById[form['loc' + s].value], indicator = state.indicatorById[form['ind' + s].value];
+    // Сравняваме моделните данни, ако ги има (почасови); иначе всичко
+    const all = await api.getSeries(location.id, indicator.id, from);
+    const model = all.filter(m => m.source === 'api');
+    return { location, indicator, series: model.length ? model : all };
+  };
+  const [a, b] = await Promise.all([pick('A'), pick('B')]);
+  state.compareDone = true;
+  state.compareData = { a, b };
+  renderComparison('compareChart', $('compareResult'), a, b);
+}
+$('compareForm').addEventListener('submit', e => { e.preventDefault(); runCompare().catch(showError); });
+
+/* ================= Проветряване ================= */
+
+async function showVentilation() {
+  const form = $('ventForm');
+  if (!state.ventSensorDone) {     // начална стойност — последното CO₂ от сензора в класната стая
+    state.ventSensorDone = true;
+    const co2 = state.indicators.find(i => i.code === 'co2');
+    const room = state.locations.find(l => l.type === 'indoor');
+    if (co2 && room) {
+      const latest = await api.getLatestForLocation(room.id);
+      const m = latest.find(x => x.indicator_id === co2.id);
+      if (m) { form.co2.value = Math.round(m.value); state.ventSensorTime = m.measured_at; }
+    }
+  }
+  $('ventSensor').textContent = state.ventSensorTime ? t('ventilation.fromSensor', { time: formatDateTime(state.ventSensorTime) }) : '';
+  renderVentilation(form, $('ventResult'), 'ventChart');
+}
+$('ventForm').addEventListener('input', () => renderVentilation($('ventForm'), $('ventResult'), 'ventChart'));
+$('ventForm').addEventListener('submit', e => e.preventDefault());
+
+/* ================= Административен панел ================= */
+
+async function showAdmin() {
+  $('adminDenied').hidden = isLeader();
+  $('adminBody').hidden = !isLeader();
+  if (!isLeader()) return;
+  showLoading('adminUsers', 'adminQueue');
+  const [counts, users, queue] = await Promise.all([api.adminCounts(), api.adminListUsers(), api.getUnverified()]);
+  state.admin = { counts, users, queue };
+  drawAdmin();
+}
+
+function drawAdmin() {
+  if (!state.admin) return;
+  renderAdminCounts($('adminCounts'), state.admin.counts);
+  renderUsers($('adminUsers'), state.admin.users, state.user?.id);
+  renderQueue($('adminQueue'), state.admin.queue, { indicatorById: state.indicatorById, locationsById: state.locationsById });
+  renderThresholds($('adminThresholds'), state.indicators);
+}
+
+$('adminUsers').addEventListener('change', async e => {
+  const sel = e.target.closest('[data-role-for]');
+  if (!sel) return;
+  try { await api.setUserRole(sel.dataset.roleFor, sel.value); toast('admin.roleChanged'); }
+  catch (err) { showError(err); }
+  await showAdmin().catch(showError);
+});
+
+$('adminQueue').addEventListener('click', async e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  try {
+    if (btn.dataset.qverify) { await api.verifyMeasurement(Number(btn.dataset.qverify)); toast('location.verifiedOk'); }
+    if (btn.dataset.qdelete) {
+      if (!confirm(t('confirm.deleteMeasurement'))) return;
+      await api.deleteMeasurement(Number(btn.dataset.qdelete)); toast('messages.deleted');
+    }
+    await showAdmin();
+  } catch (err) { showError(err); }
+});
+
+$('adminThresholds').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-save-ind]');
+  if (!btn) return;
+  const row = btn.closest('tr');
+  const warning = parseNumber(row.querySelector('[name=warning]').value);
+  const dangerRaw = row.querySelector('[name=danger]').value.trim();
+  const danger = dangerRaw === '' ? null : parseNumber(dangerRaw);
+  if (!Number.isFinite(warning) || warning <= 0 || (danger != null && !(danger > warning))) { toast('errors.thresholds'); return; }
+  try {
+    const updated = await api.updateIndicator(Number(btn.dataset.saveInd), { warning_level: warning, danger_level: danger });
+    state.indicators = state.indicators.map(i => (i.id === updated.id ? updated : i));
+    state.indicatorById[updated.id] = updated;
+    toast('admin.saved');
+  } catch (err) { showError(err); }
 });
 
 /* ================= Добави измерване / място ================= */
@@ -463,6 +638,7 @@ $('locationForm').addEventListener('submit', async e => {
 
 function renderAuthArea() {
   const el = $('authArea');
+  $('adminLink').hidden = !isLeader();
   if (!state.user) {
     el.innerHTML = `<a href="#login" class="login">${t('nav.login')}</a>`;
     return;
@@ -500,6 +676,10 @@ document.addEventListener('languagechange', () => {
   if (state.page === 'location' && state.current) { drawLocation(); drawChart().catch(showError); }
   if (state.page === 'alerts') drawAlerts();
   if (state.page === 'add') showAdd();
+  if (state.page === 'compare') { fillCompareForm($('compareForm'), state.locations, state.indicators); if (state.compareData) renderComparison('compareChart', $('compareResult'), state.compareData.a, state.compareData.b); }
+  if (state.page === 'ventilation') showVentilation().catch(showError);
+  if (state.page === 'admin') drawAdmin();
+  if (state.page === 'location' && state.current) renderReliability();
 });
 
 $('menuBtn').addEventListener('click', () => $('mainNav').classList.toggle('open'));

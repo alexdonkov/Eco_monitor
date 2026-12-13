@@ -21,6 +21,7 @@
       <a href="#ventilation" data-i18n="nav.ventilation"></a>
       <a href="#alerts" data-i18n="nav.alerts"></a>
       <a href="#add" data-i18n="nav.add"></a>
+      <a href="#admin" id="adminLink" hidden data-i18n="nav.admin"></a>
     </nav>
     <div class="lang">
       <button data-lang="bg">BG</button>
@@ -100,6 +101,12 @@
         <div class="chart-box"><canvas id="locationChart"></canvas></div>
         <p class="muted small" data-i18n="chart.marksHint"></p>
         <div class="stats" id="locationStats"></div>
+        <div class="trend-box" id="trendBox"></div>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="reliability.title"></h2>
+        <div id="reliabilityBox"></div>
       </div>
 
       <div class="card">
@@ -112,14 +119,48 @@
     <section id="compare" class="page">
       <h1 data-i18n="compare.title"></h1>
       <p class="muted" data-i18n="compare.subtitle"></p>
-      <div class="card placeholder"><p data-i18n="soon.week4"></p></div>
+      <form class="card" id="compareForm">
+        <div class="row two">
+          <fieldset><legend data-i18n="compare.seriesA"></legend>
+            <label><span data-i18n="compare.place"></span><select name="locA"></select></label>
+            <label><span data-i18n="compare.indicator"></span><select name="indA"></select></label></fieldset>
+          <fieldset><legend data-i18n="compare.seriesB"></legend>
+            <label><span data-i18n="compare.place"></span><select name="locB"></select></label>
+            <label><span data-i18n="compare.indicator"></span><select name="indB"></select></label></fieldset>
+        </div>
+        <div class="row">
+          <span data-i18n="compare.period"></span>
+          <select name="days"><option value="1" data-i18n="period.day"></option><option value="7" selected data-i18n="period.week"></option><option value="30" data-i18n="period.month"></option></select>
+          <button class="btn primary" type="submit" data-i18n="compare.run"></button>
+        </div>
+      </form>
+      <div class="card">
+        <div class="chart-box"><canvas id="compareChart"></canvas></div>
+        <div id="compareResult"></div>
+      </div>
     </section>
 
     <!-- ============ Проветряване ============ -->
     <section id="ventilation" class="page">
       <h1 data-i18n="ventilation.title"></h1>
       <p class="muted" data-i18n="ventilation.subtitle"></p>
-      <div class="card placeholder"><p data-i18n="soon.week4"></p></div>
+      <form class="card" id="ventForm">
+        <div class="row three">
+          <label><span data-i18n="ventilation.people"></span><input name="people" type="number" min="0" max="60" value="26"></label>
+          <label><span data-i18n="ventilation.volume"></span><input name="volume" inputmode="decimal" value="180">
+            <small class="muted" data-i18n="ventilation.volumeHint"></small></label>
+          <label><span data-i18n="ventilation.co2now"></span><input name="co2" type="number" min="400" max="5000" value="600">
+            <small class="muted" id="ventSensor"></small></label>
+          <label><span data-i18n="ventilation.windows"></span>
+            <select name="windows"><option value="closed" data-i18n="ventilation.closed"></option><option value="tilted" data-i18n="ventilation.tilted"></option><option value="open" data-i18n="ventilation.open"></option></select></label>
+        </div>
+      </form>
+      <div class="card">
+        <div id="ventResult"></div>
+        <h2 data-i18n="ventilation.chartTitle"></h2>
+        <div class="chart-box"><canvas id="ventChart"></canvas></div>
+        <p class="muted small" data-i18n="ventilation.model"></p>
+      </div>
     </section>
 
     <!-- ============ Сигнали ============ -->
@@ -136,6 +177,12 @@
           <button data-sev="" data-i18n="alerts.all"></button>
           <button data-sev="danger" data-i18n="severity.danger"></button>
           <button data-sev="warning" data-i18n="severity.warning"></button>
+        </div>
+        <div class="seg" id="typeSeg">
+          <button data-type="" data-i18n="alerts.all"></button>
+          <button data-type="threshold" data-i18n="alerts.type.threshold"></button>
+          <button data-type="anomaly" data-i18n="alerts.type.anomaly"></button>
+          <button data-type="mismatch" data-i18n="alerts.type.mismatch"></button>
         </div>
         <label class="check"><input type="checkbox" id="onlyOpen"> <span data-i18n="alerts.onlyOpen"></span></label>
       </div>
@@ -192,6 +239,20 @@
           <p class="field-error" data-error-for="form"></p>
           <button type="submit" class="btn primary" data-i18n="add.saveLocation"></button>
         </form>
+      </div>
+    </section>
+
+    <!-- ============ Административен панел ============ -->
+    <section id="admin" class="page">
+      <h1 data-i18n="admin.title"></h1>
+      <p class="muted" data-i18n="admin.subtitle"></p>
+      <div class="card narrow" id="adminDenied" hidden><p data-i18n="admin.denied"></p></div>
+      <div id="adminBody" hidden>
+        <div class="tiles" id="adminCounts"></div>
+        <div class="card"><h2 data-i18n="admin.usersTitle"></h2><div id="adminUsers"></div></div>
+        <div class="card"><h2 data-i18n="admin.queueTitle"></h2><div id="adminQueue"></div></div>
+        <div class="card"><h2 data-i18n="admin.thresholdsTitle"></h2>
+          <p class="muted small" data-i18n="admin.thresholdsHint"></p><div id="adminThresholds"></div></div>
       </div>
     </section>
 

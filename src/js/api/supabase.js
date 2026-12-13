@@ -224,7 +224,7 @@ export function updateIndicator(id, { warning_level, danger_level }) {
 }
 
 /** Непотвърдени ръчни измервания от всички места (опашка за преглед). */
-export function getUnverified(limit = 50) {
+export function getUnverified(limit = 20) {
   return run(supabase.from('measurements')
     .select('id, location_id, indicator_id, value, measured_at, note, source, created_by')
     .eq('verified', false).neq('source', 'api')
