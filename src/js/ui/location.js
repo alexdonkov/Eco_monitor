@@ -1,4 +1,4 @@
-// ===== Страница „Място“ (Миро) =====
+// ===== Страница „Място“ (отговорник: Миро; код, генериран с ИИ — виж AUTHORSHIP_AI_USAGE) =====
 import { t } from '../i18n/i18n.js';
 import { colorFor, bandFor } from './colors.js';
 import { formatNumber, formatDateTime, indicatorName, escapeHtml } from './format.js';

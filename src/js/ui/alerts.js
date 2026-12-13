@@ -1,4 +1,4 @@
-// ===== Страница „Сигнали“ (Миро, Седмица 3; Етап 4: типове и панел „Защо?“) =====
+// ===== Страница „Сигнали“ (отговорник: Миро, Седмица 3; Етап 4: типове и панел „Защо?“; код, генериран с ИИ — виж AUTHORSHIP_AI_USAGE) =====
 import { t } from '../i18n/i18n.js';
 import { formatNumber, formatDateTime, indicatorName, escapeHtml } from './format.js';
 

@@ -1,4 +1,4 @@
-// ===== Форматиране според езика (Миро) =====
+// ===== Форматиране според езика (отговорник: Миро; код, генериран с ИИ — виж AUTHORSHIP_AI_USAGE) =====
 import { getLanguage } from '../i18n/i18n.js';
 
 const locale = () => (getLanguage() === 'bg' ? 'bg-BG' : 'en-GB');

@@ -1,4 +1,4 @@
-// ===== Проверка за сигнали: свързва алгоритъма с базата (Алекс) =====
+// ===== Проверка за сигнали: свързва алгоритъма с базата (отговорник: Алекс; код, генериран с ИИ — виж AUTHORSHIP_AI_USAGE) =====
 // Етап 3: прагове. Етап 4: + охлаждане, аномалии (събития), несъответствие с модела.
 import * as api from './supabase.js';
 import { findThresholdAlerts, applyCooldown, detectAnomalies, mergeEvents, anomalySeverity } from '../algorithm/anomaly.js';

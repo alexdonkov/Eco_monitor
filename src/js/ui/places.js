@@ -1,4 +1,4 @@
-// ===== Списък с местата: търсене и подреждане (Алекс, Седмица 3) =====
+// ===== Списък с местата: търсене и подреждане (отговорник: Алекс, Седмица 3; код, генериран с ИИ — виж AUTHORSHIP_AI_USAGE) =====
 import { t } from '../i18n/i18n.js';
 import { colorFor } from './colors.js';
 import { formatNumber, formatDateTime, escapeHtml } from './format.js';

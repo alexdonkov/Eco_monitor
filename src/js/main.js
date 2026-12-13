@@ -1,4 +1,4 @@
-// ===== EcoMonitor — входна точка: навигация, език, свързване на страниците (Миро) =====
+// ===== EcoMonitor — входна точка: навигация, език, свързване на страниците (отговорник: Миро; код, генериран с ИИ — виж AUTHORSHIP_AI_USAGE) =====
 import { initI18n, setLanguage, t } from './i18n/i18n.js';
 import { initMap, renderMarkers, renderLegend, initPickerMap, setPickerPoint } from './ui/map.js';
 import { renderLocation, renderStats, renderManualList } from './ui/location.js';

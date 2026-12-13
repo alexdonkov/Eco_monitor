@@ -1,4 +1,4 @@
-// ===== Връзка със Supabase (Алекс) =====
+// ===== Връзка със Supabase (отговорник: Алекс; код, генериран с ИИ — виж AUTHORSHIP_AI_USAGE) =====
 // Всички заявки към базата минават оттук — останалият код не знае за Supabase.
 // Правата (кой какво може) се проверяват от RLS в базата, не тук.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
