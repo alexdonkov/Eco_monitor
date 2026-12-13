@@ -1,0 +1,13 @@
+{
+  "name": "ecomonitor",
+  "private": true,
+  "type": "module",
+  "description": "EcoMonitor — тестовете вървят и без инсталиране (node tests/run.mjs); по желание и с Vitest.",
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "test:vitest": "vitest run tests"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.0"
+  }
+}

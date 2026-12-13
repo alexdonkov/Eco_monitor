@@ -121,6 +121,21 @@ export function getLocationMeasurements(locationId, indicatorIds, fromIso) {
     .limit(1000));
 }
 
+/**
+ * История на един показател за няколко места (за картата във времето).
+ * По една заявка на място, защото Supabase връща най-много 1000 реда на заявка.
+ * @returns { [location_id]: [{ value, measured_at }] }
+ */
+export async function getIndicatorHistory(indicatorId, locationIds, fromIso) {
+  const lists = await Promise.all(locationIds.map(id => run(supabase.from('measurements')
+    .select('value, measured_at')
+    .eq('location_id', id).eq('indicator_id', indicatorId).eq('source', 'api')
+    .gte('measured_at', fromIso)
+    .order('measured_at')
+    .limit(1000))));
+  return Object.fromEntries(locationIds.map((id, i) => [id, lists[i]]));
+}
+
 /** Последните ръчни измервания за едно място (за списъка с редакция). */
 export function getRecentManual(locationId, limit = 20) {
   return run(supabase.from('measurements')
@@ -163,12 +178,13 @@ export async function importMeasurements(rows) {
 
 /* ================= Сигнали ================= */
 
-export function getAlerts({ severity = null, onlyOpen = false } = {}) {
+export function getAlerts({ severity = null, type = null, onlyOpen = false } = {}) {
   let q = supabase.from('alerts')
     .select('id, type, severity, score, details, acknowledged_at, created_at, measurement:measurements(id, value, measured_at, location_id, indicator_id)')
     .order('created_at', { ascending: false })
     .limit(200);
   if (severity) q = q.eq('severity', severity);
+  if (type) q = q.eq('type', type);
   if (onlyOpen) q = q.is('acknowledged_at', null);
   return run(q);
 }
@@ -186,4 +202,51 @@ export async function acknowledgeAlert(id) {
   return run(supabase.from('alerts')
     .update({ acknowledged_by: userId, acknowledged_at: new Date().toISOString() })
     .eq('id', id).select().single());
+}
+
+/* ================= Административен панел (само за администратор) ================= */
+// Правата се проверяват в базата: функциите admin_list_users и set_user_role (database/admin.sql)
+// отказват на всеки, който не е администратор; RLS пази indicators и measurements.
+
+/** Потребители с имейл и брой измервания. */
+export function adminListUsers() {
+  return run(supabase.rpc('admin_list_users'));
+}
+
+/** Смяна на роля: 'member' или 'leader' (администратор). */
+export function setUserRole(userId, role) {
+  return run(supabase.rpc('set_user_role', { target: userId, new_role: role }));
+}
+
+/** Промяна на праговете на показател. */
+export function updateIndicator(id, { warning_level, danger_level }) {
+  return run(supabase.from('indicators').update({ warning_level, danger_level }).eq('id', id).select().single());
+}
+
+/** Непотвърдени ръчни измервания от всички места (опашка за преглед). */
+export function getUnverified(limit = 50) {
+  return run(supabase.from('measurements')
+    .select('id, location_id, indicator_id, value, measured_at, note, source, created_by')
+    .eq('verified', false).neq('source', 'api')
+    .order('measured_at', { ascending: false })
+    .limit(limit));
+}
+
+/** Броят редове в таблица (без да ги зарежда). */
+async function countRows(table, filter = q => q) {
+  const { count, error } = await filter(supabase.from(table).select('*', { count: 'exact', head: true }));
+  if (error) throw error;
+  return count;
+}
+
+/** Обобщение за таблото на администратора. */
+export async function adminCounts() {
+  const [users, locations, measurements, openAlerts, unverified] = await Promise.all([
+    countRows('profiles'),
+    countRows('locations'),
+    countRows('measurements'),
+    countRows('alerts', q => q.is('acknowledged_at', null)),
+    countRows('measurements', q => q.eq('verified', false).neq('source', 'api')),
+  ]);
+  return { users, locations, measurements, openAlerts, unverified };
 }

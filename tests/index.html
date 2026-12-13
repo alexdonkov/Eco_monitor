@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<title>EcoMonitor — тестове на алгоритъма</title>
+<script type="importmap">{ "imports": { "vitest": "./mini-vitest.js" } }</script>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1d2b22; }
+  h1 { font-size: 1.4rem; } .sum { font-size: 1.1rem; font-weight: 600; margin: 1rem 0; }
+  .ok { color: #1b7f3b; } .fail { color: #b3261e; } li { margin: .2rem 0; list-style: none; }
+  h2 { font-size: 1rem; margin-top: 1.4rem; border-bottom: 1px solid #ddd; } pre { margin: 0 0 0 1.5rem; color: #b3261e; }
+</style>
+</head>
+<body>
+<h1>EcoMonitor — автоматични тестове на алгоритъма</h1>
+<p>Отваря се през Live Server (или на сайта: <code>/tests/</code> не се публикува — пуснете локално). В терминал: <code>node tests/run.mjs</code>.</p>
+<div class="sum" id="sum">Тестовете се изпълняват…</div>
+<div id="out"></div>
+<script type="module">
+  import { run } from './mini-vitest.js';
+  const files = ['thresholds', 'anomaly', 'trend', 'correlation', 'co2', 'reliability', 'validation'];
+  for (const f of files) await import(`./${f}.test.js`);
+  const results = await run();
+  const out = document.getElementById('out');
+  let suite = null, ul;
+  for (const r of results) {
+    if (r.suite !== suite) { suite = r.suite; out.insertAdjacentHTML('beforeend', `<h2>${suite}</h2><ul></ul>`); ul = out.lastElementChild; }
+    const li = document.createElement('li');
+    li.className = r.ok ? 'ok' : 'fail';
+    li.textContent = `${r.ok ? '✓' : '✗'} ${r.name}`;
+    if (!r.ok) { const p = document.createElement('pre'); p.textContent = r.error; li.append(p); }
+    ul.append(li);
+  }
+  const failed = results.filter(r => !r.ok).length;
+  const sum = document.getElementById('sum');
+  sum.textContent = `${results.length - failed} от ${results.length} теста са успешни`;
+  sum.className = 'sum ' + (failed ? 'fail' : 'ok');
+</script>
+</body>
+</html>
