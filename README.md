@@ -11,11 +11,13 @@
 - 🔎 Търсене и подреждане на местата
 - 📈 Графики по периоди (24 ч / 7 дни / 30 дни) със статистика
 - ➕ Добавяне, редакция и изтриване на места и измервания (CRUD)
-- 🚨 Автоматични сигнали при преминаване на праг (собствен алгоритъм)
+- 🚨 Собствен алгоритъм: сигнали при преминаване на праг, **необичайни стойности** спрямо същия час (медиана/MAD), **тенденция**, проверка на **надеждността** — с панел „Защо?“
+- 📊 **Сравнение** на два показателя/места с корелация на Пиърсън
+- 🪟 **Треньор за проветряване** — модел на CO₂ в класната стая
+- 🛠️ **Административен панел** — потребители и роли, прагове, потвърждаване на измервания
 - ⟳ Импорт на реални данни от Open-Meteo
-- 👥 Вход, регистрация и роли (член / ръководител)
+- 👥 Вход, регистрация и роли (член / администратор)
 - 🌐 Български (по подразбиране) и английски език
-- *Седмица 4:* аномалии, тенденция, сравнение и корелация, треньор за проветряване
 
 ## Технологии
 HTML5 · CSS3 · JavaScript (ES6+) · Supabase (PostgreSQL, Auth, RLS) · Leaflet · Chart.js · Open-Meteo API · Netlify
@@ -25,10 +27,10 @@ HTML5 · CSS3 · JavaScript (ES6+) · Supabase (PostgreSQL, Auth, RLS) · Leafle
 ├── database/                — schema.sql (таблици, RLS), seed.sql / seed_v2.sql (тестови данни)
 ├── docs/                    — RESEARCH, PROJECT_PLAN, PRODUCT_SPEC, ER диаграма, макети, отчети
 ├── src/                     — кодът на приложението
-├── tests/                   — автоматизирани тестове (Vitest)
+├── tests/                   — 40 автоматични теста (node tests/run.mjs или tests/index.html)
 ├── scripts/make-config.mjs  — създава config.js при публикуване
 ├── netlify.toml             — настройки за Netlify
-└── presentation/            — презентация за защитата
+
 ```
 
 ## Стартиране
@@ -36,6 +38,15 @@ HTML5 · CSS3 · JavaScript (ES6+) · Supabase (PostgreSQL, Auth, RLS) · Leafle
 1. Създайте проект в [Supabase](https://supabase.com) и изпълнете `database/schema.sql`, после `database/seed.sql` и `database/seed_v2.sql` в SQL Editor.
 2. Копирайте `src/js/config.example.js` като `src/js/config.js` и попълнете URL и `anon` ключа.
 3. Отворете `src/index.html` с локален сървър (напр. разширението Live Server във VS Code).
+
+## Тестове
+```
+node tests/run.mjs        # 40 теста, без инсталиране
+```
+Или отворете `tests/index.html` с Live Server. Резултати от всички проверки: [docs/TESTS.md](docs/TESTS.md).
+
+## Документация
+[Техническа документация](docs/TECHNICAL_DOCUMENTATION.md) · [Ръководство за потребителя](docs/USER_GUIDE.md) · [Ръководство за администратора](docs/ADMIN_GUIDE.md) · [Алгоритъм](docs/ALGORITHM.md) · [Тестове](docs/TESTS.md) · [Източници](docs/SOURCES.md) · [ER диаграма](docs/ER_DIAGRAM.md)
 
 ## Публикуване в Netlify
 1. [netlify.com](https://www.netlify.com) → вход с GitHub → **Add new project → Import an existing project → GitHub → Eco_monitor**.

@@ -1,0 +1,42 @@
+digraph G {
+  graph [rankdir=TB, fontname="DejaVu Sans", nodesep=0.35, ranksep=0.32, pad=0.3, bgcolor="white"];
+  node  [fontname="DejaVu Sans", fontsize=11, shape=box, style="rounded,filled", fillcolor="#e5f2eb", color="#17694a", penwidth=1.3];
+  edge  [fontname="DejaVu Sans", fontsize=10, color="#3d5a4c"];
+
+  start [label="Начало: „Провери за нови сигнали“\nили ново измерване", shape=oval, fillcolor="#17694a", fontcolor="white"];
+  load  [label="За всяко място и показател с прагове:\nзареди измерванията за 7 + 7 дни\n(по една заявка на показател)"];
+  split [label="Раздели по източник\n(модел / ръчно / сензор)\n— всеки е отделна поредица"];
+
+  subgraph cluster_v1 { label="Версия 1 — прагове"; fontname="DejaVu Sans"; color="#f0b429"; style="rounded";
+    lvl  [label="ниво = опасно / внимание / нормално\nспрямо праговете на СЗО / ЕС"];
+    up   [label="ниво > предишното ниво?", shape=diamond, fillcolor="#fff6e0", color="#c58b00"];
+    cool [label="същото ниво през\nпоследните 12 ч?", shape=diamond, fillcolor="#fff6e0", color="#c58b00"];
+    thr  [label="сигнал „праг“", fillcolor="#fde2e2", color="#b8323f"];
+  }
+
+  subgraph cluster_v2 { label="Версия 2 — необичайни стойности"; fontname="DejaVu Sans"; color="#7b3fb8"; style="rounded";
+    base [label="базова линия = медиана на СЪЩИЯ час\nв предходните 7 дни (нужни ≥ 3)"];
+    res  [label="r = стойност − базова линия"];
+    mad  [label="медиана и MAD на r за предходните 72 ч\nz = 0,6745 · (r − медиана) / MAD"];
+    isan [label="z > 5 и r ≥ 0,4 · праг „внимание“?", shape=diamond, fillcolor="#f1e8fb", color="#7b3fb8"];
+    merge[label="слей часовете на < 3 ч едно от друго\nв едно събитие (пази най-силния)"];
+    an   [label="сигнал „необичайна стойност“", fillcolor="#fde2e2", color="#b8323f"];
+  }
+
+  subgraph cluster_rel { label="Надеждност"; fontname="DejaVu Sans"; color="#d9480f"; style="rounded";
+    near [label="ръчно измерване → най-близкото място\nс моделни данни (до 25 km, хаверсинус)"];
+    ratio[label="разлика > 2,5 пъти за същия час?", shape=diamond, fillcolor="#fff0e0", color="#d9480f"];
+    mm   [label="сигнал „несъответствие“", fillcolor="#fde2e2", color="#b8323f"];
+  }
+
+  save [label="запис в alerts (upsert, без дубликати:\nunique(measurement_id, type))"];
+  show [label="Показване: страница „Сигнали“ с панел „Защо?“,\nточки на графиката, тенденция", shape=oval, fillcolor="#17694a", fontcolor="white"];
+
+  start -> load -> split;
+  split -> lvl; split -> base; split -> near;
+  lvl -> up; up -> cool [label="да"]; up -> save [label="не", style=dashed];
+  cool -> thr [label="не"]; cool -> save [label="да (пропусни)", style=dashed];
+  base -> res -> mad -> isan; isan -> merge [label="да"]; merge -> an; isan -> save [label="не", style=dashed];
+  near -> ratio; ratio -> mm [label="да"]; ratio -> save [label="не", style=dashed];
+  thr -> save; an -> save; mm -> save; save -> show;
+}
