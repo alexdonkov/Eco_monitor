@@ -193,3 +193,11 @@ details.why p { background: var(--bg); padding: 8px 10px; border-radius: 8px; ma
 @media (max-width: 600px) { .rel-row { grid-template-columns: 1fr 48px; } .rel-row .rel-bar { grid-column: 1 / -1; grid-row: 2; } }
 #compareForm > .row:last-child { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 #compareForm > .row:last-child select { width: auto; margin: 0; }
+.alerts-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 14px; }
+.alerts-tools input[type=search] { flex: 1 1 240px; width: auto; margin: 0; }
+.alerts-tools select { width: auto; margin: 0; }
+@media (max-width: 600px) {
+  .filters .seg { flex-wrap: wrap; max-width: 100%; }
+  .filters .seg button { flex: 1 1 auto; padding: 6px 10px; }
+  .alerts-tools select { flex: 1 1 100%; }
+}

@@ -186,6 +186,17 @@
         </div>
         <label class="check"><input type="checkbox" id="onlyOpen"> <span data-i18n="alerts.onlyOpen"></span></label>
       </div>
+      <div class="row alerts-tools">
+        <input id="alertSearch" type="search" data-i18n-placeholder="alerts.search" aria-label="search">
+        <select id="alertSort" aria-label="sort">
+          <option value="newest" data-i18n="alerts.sortNewest"></option>
+          <option value="oldest" data-i18n="alerts.sortOldest"></option>
+          <option value="severity" data-i18n="alerts.sortSeverity"></option>
+          <option value="excess" data-i18n="alerts.sortExcess"></option>
+          <option value="place" data-i18n="alerts.sortPlace"></option>
+        </select>
+        <span class="muted small" id="alertCount"></span>
+      </div>
       <div id="alertsList" class="alerts-grid"></div>
     </section>
 

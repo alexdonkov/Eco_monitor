@@ -18,6 +18,37 @@ export function explain(alert, unit) {
   return { short: t('alerts.whyThreshold', vars), steps: t('alerts.stepsThreshold', vars) };
 }
 
+const SEVERITY_RANK = { danger: 2, warning: 1, info: 0 };
+
+/**
+ * Търсене и подреждане на сигналите. Чиста функция → тества се без браузър (tests/alerts-filter.test.js).
+ * @param alerts  редове от getAlerts (с вградено measurement)
+ * @param query   текст: място, показател (BG или EN), тип, тежест или стойност; без значение главни/малки букви
+ * @param sort    'newest' | 'oldest' | 'severity' (опасните първо) | 'excess' (колко пъти над прага „внимание“) | 'place' (по място А–Я)
+ * @param ctx     { locationsById, indicatorById }
+ */
+export function filterAndSortAlerts(alerts, query = '', sort = 'newest', ctx) {
+  const q = query.trim().toLocaleLowerCase('bg');
+  const time = a => new Date(a.measurement?.measured_at ?? a.created_at).getTime();
+  const placeOf = a => ctx.locationsById[a.measurement?.location_id]?.name ?? '';
+  const indOf = a => ctx.indicatorById[a.measurement?.indicator_id];
+  const excess = a => { const ind = indOf(a); return ind?.warning_level ? Number(a.measurement?.value) / ind.warning_level : 0; };
+  const haystack = a => {
+    const ind = indOf(a);
+    return [placeOf(a), ind?.name_bg, ind?.name_en, ind?.code, t('alerts.type.' + a.type), t('severity.' + a.severity), String(a.measurement?.value ?? '')]
+      .join(' ').toLocaleLowerCase('bg');
+  };
+  const found = q ? alerts.filter(a => haystack(a).includes(q)) : [...alerts];
+  const compare = {
+    newest: (a, b) => time(b) - time(a),
+    oldest: (a, b) => time(a) - time(b),
+    severity: (a, b) => (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0) || time(b) - time(a),
+    excess: (a, b) => excess(b) - excess(a),
+    place: (a, b) => placeOf(a).localeCompare(placeOf(b), 'bg') || time(b) - time(a),
+  }[sort] ?? ((a, b) => time(b) - time(a));
+  return found.sort(compare);
+}
+
 /**
  * @param el          контейнерът
  * @param alerts      редове от getAlerts (с вградено measurement)
@@ -25,7 +56,7 @@ export function explain(alert, unit) {
  */
 export function renderAlerts(el, alerts, ctx) {
   if (!alerts.length) {
-    el.innerHTML = `<p class="muted center">${t('alerts.none')}</p>`;
+    el.innerHTML = `<p class="muted center">${t(ctx.searching ? 'alerts.noneFound' : 'alerts.none')}</p>`;
     return;
   }
   el.innerHTML = alerts.map(a => {

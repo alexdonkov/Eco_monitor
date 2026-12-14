@@ -3,7 +3,7 @@ import { initI18n, setLanguage, t } from './i18n/i18n.js';
 import { initMap, renderMarkers, renderLegend, initPickerMap, setPickerPoint } from './ui/map.js';
 import { renderLocation, renderStats, renderManualList } from './ui/location.js';
 import { renderLineChart } from './ui/charts.js';
-import { renderAlerts } from './ui/alerts.js';
+import { renderAlerts, filterAndSortAlerts } from './ui/alerts.js';
 import { filterAndSortPlaces, renderPlaces } from './ui/places.js';
 import { initAuthForm } from './ui/auth.js';
 import { clearErrors, showErrors, showFormError, nowForInput, dbErrorKey } from './ui/forms.js';
@@ -386,10 +386,16 @@ async function showAlerts() {
 }
 
 function drawAlerts() {
-  renderAlerts($('alertsList'), state.alerts, {
-    locationsById: state.locationsById, indicatorById: state.indicatorById, canAcknowledge: isLeader(),
-  });
+  const ctx = { locationsById: state.locationsById, indicatorById: state.indicatorById };
+  const query = $('alertSearch').value;
+  const shown = filterAndSortAlerts(state.alerts, query, $('alertSort').value, ctx);
+  renderAlerts($('alertsList'), shown, { ...ctx, canAcknowledge: isLeader(), searching: !!query.trim() });
+  $('alertCount').textContent = state.alerts.length ? t('alerts.count', { shown: shown.length, total: state.alerts.length }) : '';
 }
+
+// Търсенето и подреждането работят върху вече заредените сигнали — без нова заявка към базата
+$('alertSearch').addEventListener('input', drawAlerts);
+$('alertSort').addEventListener('change', drawAlerts);
 
 document.querySelectorAll('#severitySeg button').forEach(b => b.addEventListener('click', () => {
   state.alertsFilter.severity = b.dataset.sev;

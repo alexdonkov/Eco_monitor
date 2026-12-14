@@ -27,7 +27,7 @@ HTML5 · CSS3 · JavaScript (ES6+) · Supabase (PostgreSQL, Auth, RLS) · Leafle
 ├── database/                — schema.sql (таблици, RLS), seed.sql / seed_v2.sql (тестови данни)
 ├── docs/                    — RESEARCH, PROJECT_PLAN, PRODUCT_SPEC, ER диаграма, макети, отчети
 ├── src/                     — кодът на приложението
-├── tests/                   — 40 автоматични теста (node tests/run.mjs или tests/index.html)
+├── tests/                   — 44 автоматични теста (node tests/run.mjs или tests/index.html)
 ├── presentation/            — презентация за защитата (PPTX и PDF)
 ├── scripts/make-config.mjs  — създава config.js при публикуване
 ├── netlify.toml             — настройки за Netlify
@@ -42,7 +42,7 @@ HTML5 · CSS3 · JavaScript (ES6+) · Supabase (PostgreSQL, Auth, RLS) · Leafle
 
 ## Тестове
 ```
-node tests/run.mjs        # 40 теста, без инсталиране
+node tests/run.mjs        # 44 теста, без инсталиране
 ```
 Или отворете `tests/index.html` с Live Server. Резултати от всички проверки: [docs/TESTS.md](docs/TESTS.md).
 

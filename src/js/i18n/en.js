@@ -88,6 +88,8 @@ export default {
   alerts: {
     title: 'Alerts',
     subtitle: 'Created automatically by the algorithm: a crossed threshold, an unusual value or a mismatch with the model.',
+    search: 'Search: place, indicator, type…', sortNewest: 'Newest first', sortOldest: 'Oldest first', sortSeverity: 'Danger first', sortExcess: 'Furthest above threshold first', sortPlace: 'By place (A–Z)',
+    count: 'Showing {shown} of {total}', noneFound: 'No alerts match the search.',
     runCheck: '⟳ Check for new alerts',
     checked: 'The check found {threshold} threshold, {anomaly} unusual-value and {mismatch} mismatch alerts',
     all: 'All', onlyOpen: 'Only unreviewed',
