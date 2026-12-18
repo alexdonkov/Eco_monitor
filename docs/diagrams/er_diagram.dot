@@ -1,0 +1,18 @@
+digraph ER {
+  graph [rankdir=LR, fontname="DejaVu Sans", pad=0.3, nodesep=0.5, ranksep=0.9, bgcolor="white", label="EcoMonitor — ER диаграма (Етап 4)", labelloc=t, fontsize=18];
+  node [shape=plain, fontname="DejaVu Sans", fontsize=11];
+  edge [fontname="DejaVu Sans", fontsize=10, color="#3d5a4c", arrowhead=crow, arrowtail=tee, dir=both];
+  profiles [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#17694a"><font color="white"><b>profiles</b></font></td></tr><tr><td align="left">🔑 id (uuid → auth.users)</td></tr><tr><td align="left">display_name</td></tr><tr><td align="left">role: member | leader (админ)</td></tr><tr><td align="left">created_at</td></tr></table>>];
+  indicators [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#17694a"><font color="white"><b>indicators</b></font></td></tr><tr><td align="left">🔑 id</td></tr><tr><td align="left">code, name_bg, name_en, unit</td></tr><tr><td align="left">min_valid, max_valid</td></tr><tr><td align="left">warning_level, danger_level</td></tr></table>>];
+  locations [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#17694a"><font color="white"><b>locations</b></font></td></tr><tr><td align="left">🔑 id</td></tr><tr><td align="left">name, description</td></tr><tr><td align="left">latitude, longitude</td></tr><tr><td align="left">type: outdoor | indoor</td></tr><tr><td align="left">created_by → profiles</td></tr></table>>];
+  measurements [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#17694a"><font color="white"><b>measurements</b></font></td></tr><tr><td align="left">🔑 id</td></tr><tr><td align="left">location_id → locations</td></tr><tr><td align="left">indicator_id → indicators</td></tr><tr><td align="left">value, measured_at</td></tr><tr><td align="left">source: api | manual | classroom_sensor</td></tr><tr><td align="left">verified, note</td></tr><tr><td align="left">created_by → profiles</td></tr></table>>];
+  alerts [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#17694a"><font color="white"><b>alerts</b></font></td></tr><tr><td align="left">🔑 id</td></tr><tr><td align="left">measurement_id → measurements</td></tr><tr><td align="left">type: threshold | anomaly | mismatch</td></tr><tr><td align="left">severity, score, details (json)</td></tr><tr><td align="left">acknowledged_by → profiles</td></tr></table>>];
+  complaints [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#7b3fb8"><font color="white"><b>complaints</b> (нова)</font></td></tr><tr><td align="left">🔑 id</td></tr><tr><td align="left">category, description</td></tr><tr><td align="left">address, latitude, longitude</td></tr><tr><td align="left">status: new | in_progress | resolved</td></tr><tr><td align="left">admin_note</td></tr><tr><td align="left">created_by → profiles (не е публично)</td></tr></table>>];
+  user_settings [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4"><tr><td bgcolor="#7b3fb8"><font color="white"><b>user_settings</b> (нова)</font></td></tr><tr><td align="left">🔑 user_id → profiles</td></tr><tr><td align="left">home_address, home_lat, home_lon</td></tr><tr><td align="left">radius_km</td></tr><tr><td align="left">вижда го само собственикът</td></tr></table>>];
+  locations -> measurements [label="1 : N"];
+  indicators -> measurements [label="1 : N"];
+  measurements -> alerts [label="1 : N"];
+  profiles -> measurements [label="1 : N"];
+  profiles -> complaints [label="1 : N"];
+  profiles -> user_settings [label="1 : 1", arrowhead=tee];
+}
