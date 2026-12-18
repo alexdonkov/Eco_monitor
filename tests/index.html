@@ -18,7 +18,7 @@
 <div id="out"></div>
 <script type="module">
   import { run } from './mini-vitest.js';
-  const files = ['thresholds', 'anomaly', 'trend', 'correlation', 'co2', 'reliability', 'validation', 'alerts-filter'];
+  const files = ['thresholds', 'anomaly', 'trend', 'correlation', 'co2', 'reliability', 'validation', 'alerts-filter', 'nearby'];
   for (const f of files) await import(`./${f}.test.js`);
   const results = await run();
   const out = document.getElementById('out');

@@ -20,6 +20,7 @@
       <a href="#compare" data-i18n="nav.compare"></a>
       <a href="#ventilation" data-i18n="nav.ventilation"></a>
       <a href="#alerts" data-i18n="nav.alerts"></a>
+      <a href="#complaints" data-i18n="nav.complaints"></a>
       <a href="#add" data-i18n="nav.add"></a>
       <a href="#admin" id="adminLink" hidden data-i18n="nav.admin"></a>
     </nav>
@@ -44,6 +45,11 @@
           <span data-i18n="map.indicator"></span>
           <select id="mapIndicator"></select>
         </label>
+      </div>
+      <div class="row map-toggles">
+        <label class="check"><input type="checkbox" id="showComplaints" checked> <span data-i18n="map.showComplaints"></span></label>
+        <label class="check"><input type="checkbox" id="mapNearOnly"> <span data-i18n="near.only"></span></label>
+        <span class="muted small" id="mapNearInfo"></span>
       </div>
       <div class="card">
         <div id="mapContainer"></div>
@@ -185,7 +191,9 @@
           <button data-type="mismatch" data-i18n="alerts.type.mismatch"></button>
         </div>
         <label class="check"><input type="checkbox" id="onlyOpen"> <span data-i18n="alerts.onlyOpen"></span></label>
+        <label class="check"><input type="checkbox" id="alertsNearOnly"> <span data-i18n="near.only"></span></label>
       </div>
+      <p class="muted small" id="alertsNearInfo"></p>
       <div class="row alerts-tools">
         <input id="alertSearch" type="search" data-i18n-placeholder="alerts.search" aria-label="search">
         <select id="alertSort" aria-label="sort">
@@ -239,6 +247,9 @@
             <small class="field-error" data-error-for="description"></small></label>
           <label><span data-i18n="add.locType"></span>
             <select name="type"><option value="outdoor" data-i18n="location.outdoor"></option><option value="indoor" data-i18n="location.indoor"></option></select></label>
+          <label><span data-i18n="address.label"></span>
+            <div class="addr-row"><input id="locAddress" autocomplete="off" data-i18n-placeholder="address.placeholder"><button type="button" class="btn" id="locAddressBtn" data-i18n="address.search"></button></div></label>
+          <div id="locAddressResults" class="addr-results"></div>
           <p class="muted small" data-i18n="add.pickHint"></p>
           <div id="pickerMap"></div>
           <div class="row two">
@@ -251,6 +262,70 @@
           <button type="submit" class="btn primary" data-i18n="add.saveLocation"></button>
         </form>
       </div>
+    </section>
+
+    <!-- ============ Жалби по адрес ============ -->
+    <section id="complaints" class="page">
+      <h1 data-i18n="complaints.title"></h1>
+      <p class="muted" data-i18n="complaints.subtitle"></p>
+      <div class="card narrow" id="complaintNeedLogin" hidden><p data-i18n="complaints.needLogin"></p><a class="btn primary" href="#login" data-i18n="nav.login"></a></div>
+      <form class="card narrow" id="complaintForm" novalidate hidden>
+        <h2 data-i18n="complaints.new"></h2>
+        <label><span data-i18n="complaints.categoryLabel"></span>
+          <select name="category">
+            <option value="smoke" data-i18n="complaints.category.smoke"></option>
+            <option value="dust" data-i18n="complaints.category.dust"></option>
+            <option value="odor" data-i18n="complaints.category.odor"></option>
+            <option value="noise" data-i18n="complaints.category.noise"></option>
+            <option value="waste" data-i18n="complaints.category.waste"></option>
+            <option value="water" data-i18n="complaints.category.water"></option>
+            <option value="other" data-i18n="complaints.category.other"></option>
+          </select></label>
+        <label><span data-i18n="address.label"></span>
+          <div class="addr-row"><input id="complaintAddress" name="address" autocomplete="off" data-i18n-placeholder="address.placeholder"><button type="button" class="btn" id="complaintAddressBtn" data-i18n="address.search"></button></div>
+          <small class="field-error" data-error-for="address"></small></label>
+        <div id="complaintAddressResults" class="addr-results"></div>
+        <p class="muted small" data-i18n="address.mapHint"></p>
+        <div id="complaintMap" class="mini-map"></div>
+        <label><span data-i18n="complaints.description"></span><textarea name="description" rows="3" maxlength="1000" data-i18n-placeholder="complaints.descriptionPlaceholder"></textarea>
+          <small class="field-error" data-error-for="description"></small></label>
+        <button type="submit" class="btn primary" data-i18n="complaints.submit"></button>
+        <p class="muted small" data-i18n="address.attribution"></p>
+      </form>
+      <div class="row filters">
+        <div class="seg" id="complaintStatusSeg">
+          <button data-status="" data-i18n="alerts.all"></button>
+          <button data-status="new" data-i18n="complaints.status.new"></button>
+          <button data-status="in_progress" data-i18n="complaints.status.in_progress"></button>
+          <button data-status="resolved" data-i18n="complaints.status.resolved"></button>
+        </div>
+        <label class="check"><input type="checkbox" id="complaintsNearOnly"> <span data-i18n="near.only"></span></label>
+        <span class="muted small" id="complaintCount"></span>
+      </div>
+      <p class="muted small" id="complaintsNearInfo"></p>
+      <div id="complaintsList" class="alerts-grid"></div>
+    </section>
+
+    <!-- ============ Моето място ============ -->
+    <section id="me" class="page">
+      <h1 data-i18n="me.title"></h1>
+      <p class="muted" data-i18n="me.subtitle"></p>
+      <div class="card narrow" id="meNeedLogin" hidden><p data-i18n="me.needLogin"></p><a class="btn primary" href="#login" data-i18n="nav.login"></a></div>
+      <form class="card narrow" id="meForm" novalidate hidden>
+        <label><span data-i18n="address.label"></span>
+          <div class="addr-row"><input id="meAddress" autocomplete="off" data-i18n-placeholder="address.placeholder"><button type="button" class="btn" id="meAddressBtn" data-i18n="address.search"></button></div></label>
+        <div id="meAddressResults" class="addr-results"></div>
+        <button type="button" class="btn" id="meGeoBtn" data-i18n="me.useLocation"></button>
+        <p class="muted small" data-i18n="address.mapHint"></p>
+        <div id="meMap" class="mini-map"></div>
+        <label><span data-i18n="me.radius"></span><input name="radius" type="number" min="1" max="100" step="1" value="10"></label>
+        <p class="muted small" data-i18n="me.privacy"></p>
+        <div class="row">
+          <button type="submit" class="btn primary" data-i18n="actions.save"></button>
+          <button type="button" class="btn danger" id="meClearBtn" data-i18n="me.clear"></button>
+        </div>
+        <p class="muted small" data-i18n="address.attribution"></p>
+      </form>
     </section>
 
     <!-- ============ Административен панел ============ -->

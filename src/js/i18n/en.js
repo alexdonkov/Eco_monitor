@@ -2,9 +2,10 @@
 export default {
   nav: {
     map: 'Map', compare: 'Compare', ventilation: 'Ventilation',
-    alerts: 'Alerts', add: '+ Add', login: 'Log in', logout: 'Log out', admin: 'Admin',
+    alerts: 'Alerts', add: '+ Add', login: 'Log in', logout: 'Log out', admin: 'Admin', complaints: 'Complaints',
   },
   map: {
+    showComplaints: 'Show complaints',
     title: 'Measurement map',
     subtitle: 'The latest value for each place. Click a marker for details.',
     indicator: 'Indicator',
@@ -76,6 +77,7 @@ export default {
     model: 'Model: C(t) = Cₛ + (C₀ − Cₛ)·e^(−λt), Cₛ = 420 + N·G/(λ·V). Taken from the classroom Digital Twin (reNOSEvate).',
   },
   admin: {
+    complaintsNew: 'New complaints', 
     title: 'Admin panel', subtitle: 'Users and roles, indicator thresholds, verifying measurements.',
     users: 'Users', locations: 'Places', measurements: 'Measurements', openAlerts: 'Unreviewed alerts', unverified: 'Awaiting verification',
     usersTitle: 'Users and roles', email: 'Email', name: 'Name', role: 'Role', since: 'Since', count: 'Measurements',
@@ -125,6 +127,36 @@ export default {
     welcome: 'Welcome!', registered: 'Account created ✓', loggedOut: 'You have logged out',
     checkEmail: 'We sent you an email — confirm it and log in.',
     leader: 'administrator',
+  },
+  complaints: {
+    title: 'Complaints', subtitle: 'Reports from citizens about a specific address: smoke, dust, odour, noise, waste.',
+    needLogin: 'Log in to file a complaint.', new: 'New complaint', categoryLabel: 'What is the problem?',
+    category: { smoke: 'Smoke / burning', dust: 'Dust', odor: 'Bad smell', noise: 'Noise', waste: 'Waste', water: 'Polluted water', other: 'Other' },
+    description: 'Description', descriptionPlaceholder: 'What, since when, how often…', submit: 'File the complaint',
+    pickAddress: 'Pick an address from the search or click on the map',
+    saved: 'Complaint filed ✓', deleted: 'Complaint deleted', updated: 'Complaint updated ✓', confirmDelete: 'Delete this complaint?',
+    status: { new: 'New', in_progress: 'In progress', resolved: 'Resolved' }, statusLabel: 'Status',
+    notePlaceholder: 'Reply from the administrator', adminNote: 'Reply', author: 'Filed by', mine: 'mine', away: '{km} km from you',
+    none: 'No complaints.', count: 'Showing {shown} of {total}', open: 'Go to complaints',
+  },
+  address: {
+    label: 'Address', placeholder: 'e.g. 1 Vitosha Blvd, Sofia', search: 'Search', searching: 'Searching…',
+    none: 'No addresses found. Be more specific: street, number, town.',
+    error: 'Address search failed. Try again or click on the map.', tooShort: 'Type at least 3 characters.',
+    mapHint: 'You can also click on the map — the address fills in by itself.',
+    attribution: 'Address search: Nominatim · data © OpenStreetMap contributors',
+  },
+  me: {
+    title: 'My place', subtitle: 'Your address and radius — to see only the threats that affect you.',
+    needLogin: 'Log in to set your address.', useLocation: '📍 Use my current location', radius: 'Radius (km)',
+    privacy: 'Only you can see your address — not other users and not the administrator.',
+    clear: 'Delete address', saved: 'Address saved ✓', cleared: 'Address deleted', home: 'My address',
+    geoError: 'The browser gave no location. Type the address.', pickFirst: 'Pick an address first', link: 'My place',
+    myLocation: 'Current location',
+  },
+  near: {
+    only: 'Only near me', info: 'Showing only those within {km} km of “{address}”.',
+    noHome: 'Set your address in “My place” first.', needLogin: 'Log in and set your address to see only the threats near you.',
   },
   errors: {
     thresholds: '“Warning” must be a positive number lower than “danger”',

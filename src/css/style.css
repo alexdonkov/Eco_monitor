@@ -201,3 +201,28 @@ details.why p { background: var(--bg); padding: 8px 10px; border-radius: 8px; ma
   .filters .seg button { flex: 1 1 auto; padding: 6px 10px; }
   .alerts-tools select { flex: 1 1 100%; }
 }
+
+/* ---------- Жалби по адрес, „Моето място“, „близо до мен“ ---------- */
+.mini-map { height: 260px; border-radius: 10px; border: 1px solid var(--line); margin: 6px 0 12px; }
+.addr-row { display: flex; gap: 8px; }
+.addr-row input { flex: 1; margin: 0; }
+.addr-row .btn { white-space: nowrap; }
+.addr-results { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; }
+.addr-result { text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: .9rem; cursor: pointer; }
+.addr-result:hover, .addr-result:focus { border-color: var(--brand); background: var(--brand-soft); }
+.map-toggles { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 0 0 10px; }
+.complaint-pin { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); background: #7b3fb8; }
+.complaint-pin.status-in_progress { background: #d9480f; }
+.complaint-pin.status-resolved { background: #5d6f66; }
+.home-pin { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 18px; color: #fff; background: #3b5bdb; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.complaint-card { background: var(--card); border: 1px solid var(--line); border-left: 4px solid #7b3fb8; border-radius: var(--radius); padding: 12px 14px; }
+.complaint-card.status-in_progress { border-left-color: #d9480f; }
+.complaint-card.status-resolved { border-left-color: #5d6f66; opacity: .85; }
+.status-tag { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 8px; background: #f1e8fb; color: #5f2d91; }
+.status-tag.status-in_progress { background: #fff0e0; color: #9a4b00; }
+.status-tag.status-resolved { background: #e9ecea; color: #3d4a43; }
+.admin-note { background: var(--bg); padding: 6px 10px; border-radius: 8px; }
+.complaint-admin { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.complaint-admin select, .complaint-admin input { width: auto; margin: 0; }
+.complaint-admin input { flex: 1 1 180px; }
+.auth-area a.user { color: inherit; text-decoration: underline dotted; }

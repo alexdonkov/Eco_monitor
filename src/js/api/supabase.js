@@ -241,12 +241,60 @@ async function countRows(table, filter = q => q) {
 
 /** Обобщение за таблото на администратора. */
 export async function adminCounts() {
-  const [users, locations, measurements, openAlerts, unverified] = await Promise.all([
+  const [users, locations, measurements, openAlerts, unverified, complaintsNew] = await Promise.all([
     countRows('profiles'),
     countRows('locations'),
     countRows('measurements'),
     countRows('alerts', q => q.is('acknowledged_at', null)),
     countRows('measurements', q => q.eq('verified', false).neq('source', 'api')),
+    countRows('complaints', q => q.eq('status', 'new')).catch(() => 0),
   ]);
-  return { users, locations, measurements, openAlerts, unverified };
+  return { users, locations, measurements, openAlerts, unverified, complaintsNew };
+}
+
+/* ================= Жалби по адрес и лично местоположение (след обратна връзка) ================= */
+const COMPLAINT_COLS = 'id, category, description, address, latitude, longitude, status, admin_note, created_at, updated_at';
+
+/** Всички жалби (публични колони — авторът не се показва). */
+export function getComplaints() {
+  return run(supabase.from('complaints').select(COMPLAINT_COLS).order('created_at', { ascending: false }).limit(500));
+}
+
+/** Нова жалба от името на текущия потребител (статусът винаги е „нова“ — проверява се в базата). */
+export function addComplaint({ category, description, address, latitude, longitude }) {
+  return run(supabase.from('complaints').insert({ category, description, address, latitude, longitude }).select(COMPLAINT_COLS).single());
+}
+
+export function deleteComplaint(id) {
+  return run(supabase.from('complaints').delete().eq('id', id));
+}
+
+/** Само администратор: статус и бележка. */
+export function updateComplaint(id, { status, admin_note }) {
+  return run(supabase.from('complaints').update({ status, admin_note: admin_note || null }).eq('id', id).select(COMPLAINT_COLS).single());
+}
+
+/** Id-тата на моите жалби (за бутона „Изтрий“). */
+export async function myComplaintIds() {
+  return new Set(await run(supabase.rpc('my_complaint_ids')));
+}
+
+/** Само администратор: автор на всяка жалба. */
+export function adminListComplaints() {
+  return run(supabase.rpc('admin_list_complaints'));
+}
+
+/** Моят адрес и радиус (вижда ги само собственикът). */
+export function getMySettings() {
+  return run(supabase.from('user_settings').select('home_address, home_lat, home_lon, radius_km').maybeSingle());
+}
+
+export async function saveMySettings({ home_address, home_lat, home_lon, radius_km }) {
+  const user_id = await currentUserId();
+  return run(supabase.from('user_settings').upsert({ user_id, home_address, home_lat, home_lon, radius_km, updated_at: new Date().toISOString() })
+    .select('home_address, home_lat, home_lon, radius_km').single());
+}
+
+export async function clearMySettings() {
+  return run(supabase.from('user_settings').delete().eq('user_id', await currentUserId()));
 }

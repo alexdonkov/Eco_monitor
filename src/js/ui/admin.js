@@ -7,7 +7,7 @@ import { formatNumber, formatDateTime, indicatorName, escapeHtml } from './forma
 export function renderAdminCounts(el, c) {
   const tile = (key, n, href) => `<a class="tile" ${href ? `href="${href}"` : ''}><b>${formatNumber(n, 0)}</b><span>${t('admin.' + key)}</span></a>`;
   el.innerHTML = tile('users', c.users) + tile('locations', c.locations, '#map') + tile('measurements', c.measurements)
-    + tile('openAlerts', c.openAlerts, '#alerts') + tile('unverified', c.unverified);
+    + tile('openAlerts', c.openAlerts, '#alerts') + tile('unverified', c.unverified) + tile('complaintsNew', c.complaintsNew ?? 0, '#complaints');
 }
 
 export function renderUsers(el, users, myId) {

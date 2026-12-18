@@ -1,6 +1,10 @@
 // ===== EcoMonitor — входна точка: навигация, език, свързване на страниците (отговорник: Миро; код, генериран с ИИ — виж AUTHORSHIP_AI_USAGE) =====
-import { initI18n, setLanguage, t } from './i18n/i18n.js';
-import { initMap, renderMarkers, renderLegend, initPickerMap, setPickerPoint } from './ui/map.js';
+import { initI18n, setLanguage, t, getLanguage } from './i18n/i18n.js';
+import { initMap, renderMarkers, renderLegend, initPickerMap, setPickerPoint, renderComplaintMarkers, renderHome, miniMap } from './ui/map.js';
+import { attachAddressSearch } from './ui/address.js';
+import { renderComplaints, validateComplaint } from './ui/complaints.js';
+import { withinRadius } from './algorithm/nearby.js';
+import { reverseGeocode } from './api/geocode.js';
 import { renderLocation, renderStats, renderManualList } from './ui/location.js';
 import { renderLineChart } from './ui/charts.js';
 import { renderAlerts, filterAndSortAlerts } from './ui/alerts.js';
@@ -18,7 +22,7 @@ import { renderAdminCounts, renderUsers, renderThresholds, renderQueue } from '.
 import { validateMeasurement, validateLocation, parseNumber } from './algorithm/validation.js';
 import { fetchOpenMeteo } from './api/openmeteo.js';
 
-const PAGES = ['map', 'location', 'compare', 'ventilation', 'alerts', 'add', 'admin', 'login'];
+const PAGES = ['map', 'location', 'compare', 'ventilation', 'alerts', 'complaints', 'me', 'add', 'admin', 'login'];
 const MAP_INDICATORS = ['pm2_5', 'pm10', 'no2', 'temperature'];
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -35,10 +39,31 @@ const state = {
   compareDone: false, ventSensorDone: false,
   places: { query: '', sort: 'name' },
   addTab: 'measurement',
+  // Етап 4, след обратна връзка: жалби по адрес и „само близо до мен“
+  settings: null,                         // { home_address, home_lat, home_lon, radius_km } — само моите
+  complaints: [], myComplaints: new Set(), complaintAuthors: {},
+  complaintFilter: { status: '', near: false },
+  mapNear: false, alertsNear: false, showComplaints: true,
+  complaintPick: null, mePick: null,
 };
 
 const $ = id => document.getElementById(id);
 const isLeader = () => state.profile?.role === 'leader';
+/** Моят адрес като точка (или null). */
+const home = () => (state.settings?.home_lat != null ? { latitude: state.settings.home_lat, longitude: state.settings.home_lon } : null);
+const radius = () => Number(state.settings?.radius_km ?? 10);
+
+/**
+ * Проверява дали „Само близо до мен“ може да се приложи; иначе показва защо и маха отметката.
+ * @returns true, ако филтърът е включен и има адрес
+ */
+function nearReady(checkbox, infoEl, enabled) {
+  if (!enabled) { infoEl.innerHTML = ''; return false; }
+  if (!state.user) { infoEl.innerHTML = `${t('near.needLogin')} <a href="#login">${t('nav.login')}</a>`; checkbox.checked = false; return false; }
+  if (!home()) { infoEl.innerHTML = `${t('near.noHome')} <a href="#me">${t('me.link')} →</a>`; checkbox.checked = false; return false; }
+  infoEl.innerHTML = `${t('near.info', { km: formatNum(radius(), 0), address: escapeHtml(state.settings.home_address ?? '') })} <a href="#me">${t('me.link')}</a>`;
+  return true;
+}
 const canEdit = row => !!state.user && (isLeader() || row.created_by === state.user.id);
 
 /* ================= Помощни ================= */
@@ -87,6 +112,8 @@ async function renderPage() {
     if (state.page === 'compare') await showCompare();
     if (state.page === 'ventilation') await showVentilation();
     if (state.page === 'admin') await showAdmin();
+    if (state.page === 'complaints') await showComplaints();
+    if (state.page === 'me') showMe();
   } catch (err) { showError(err); }
 }
 
@@ -108,24 +135,35 @@ async function showMap() {
   if (!Object.keys(state.latest).length) showLoading('placesList');
   const map = initMap('mapContainer');
   setTimeout(() => map.invalidateSize(), 0);      // Leaflet трябва да знае размера след показване
-  const rows = await api.getLatestByIndicator(state.mapIndicator);
+  const [rows, complaints] = await Promise.all([api.getLatestByIndicator(state.mapIndicator), api.getComplaints().catch(() => [])]);
   state.latest = Object.fromEntries(rows.map(r => [r.location_id, r]));
+  state.complaints = complaints;
   drawMap();
 }
 
 function drawMap() {
   const indicator = state.indicators.find(i => i.code === state.mapIndicator);
   if (!indicator) return;
-  renderMarkers(state.locations.filter(l => l.type === 'outdoor'), state.latest, indicator);
+  const near = nearReady($('mapNearOnly'), $('mapNearInfo'), state.mapNear);
+  state.mapNear = near;
+  const outdoor = state.locations.filter(l => l.type === 'outdoor');
+  const places = near ? withinRadius(outdoor, l => l, home(), radius()).map(x => x.item) : outdoor;
+  renderMarkers(places, state.latest, indicator);
+  const complaints = !state.showComplaints ? [] : near ? withinRadius(state.complaints, c => c, home(), radius()).map(x => x.item) : state.complaints;
+  renderComplaintMarkers(complaints);
+  renderHome(home(), near ? radius() : null);
   renderLegend($('mapLegend'), indicator);
   drawPlaces();
 }
+$('mapNearOnly').addEventListener('change', e => { state.mapNear = e.target.checked; drawMap(); });
+$('showComplaints').addEventListener('change', e => { state.showComplaints = e.target.checked; drawMap(); });
 
 /** Списъкът под картата: търсене + подреждане по име или по стойността на избрания показател. */
 function drawPlaces() {
   const indicator = state.indicators.find(i => i.code === state.mapIndicator);
   if (!indicator) return;
-  const places = filterAndSortPlaces(state.locations, state.latest, state.places.query, state.places.sort);
+  const pool = state.mapNear && home() ? withinRadius(state.locations, l => l, home(), radius()).map(x => x.item) : state.locations;
+  const places = filterAndSortPlaces(pool, state.latest, state.places.query, state.places.sort);
   renderPlaces($('placesList'), places, state.latest, indicator);
 }
 $('placeSearch').addEventListener('input', e => { state.places.query = e.target.value; drawPlaces(); });
@@ -388,13 +426,20 @@ async function showAlerts() {
 function drawAlerts() {
   const ctx = { locationsById: state.locationsById, indicatorById: state.indicatorById };
   const query = $('alertSearch').value;
-  const shown = filterAndSortAlerts(state.alerts, query, $('alertSort').value, ctx);
-  renderAlerts($('alertsList'), shown, { ...ctx, canAcknowledge: isLeader(), searching: !!query.trim() });
+  let shown = filterAndSortAlerts(state.alerts, query, $('alertSort').value, ctx);
+  const near = nearReady($('alertsNearOnly'), $('alertsNearInfo'), state.alertsNear);
+  state.alertsNear = near;
+  if (near) {   // само сигналите от места в моя радиус, подредбата се запазва
+    const inRadius = new Set(withinRadius(shown, a => state.locationsById[a.measurement?.location_id], home(), radius()).map(x => x.item));
+    shown = shown.filter(a => inRadius.has(a));
+  }
+  renderAlerts($('alertsList'), shown, { ...ctx, canAcknowledge: isLeader(), searching: !!query.trim() || near });
   $('alertCount').textContent = state.alerts.length ? t('alerts.count', { shown: shown.length, total: state.alerts.length }) : '';
 }
 
 // Търсенето и подреждането работят върху вече заредените сигнали — без нова заявка към базата
 $('alertSearch').addEventListener('input', drawAlerts);
+$('alertsNearOnly').addEventListener('change', e => { state.alertsNear = e.target.checked; drawAlerts(); });
 $('alertSort').addEventListener('change', drawAlerts);
 
 document.querySelectorAll('#severitySeg button').forEach(b => b.addEventListener('click', () => {
@@ -536,6 +581,172 @@ $('adminThresholds').addEventListener('click', async e => {
   } catch (err) { showError(err); }
 });
 
+/* ================= Жалби по адрес ================= */
+
+async function showComplaints() {
+  $('complaintNeedLogin').hidden = !!state.user;
+  $('complaintForm').hidden = !state.user;
+  if (state.user) {
+    const map = miniMap('complaintMap', (lat, lon) => pickComplaintPoint(lat, lon));
+    if (state.complaintPick) map.setPoint(state.complaintPick.latitude, state.complaintPick.longitude);
+    if (!showComplaints.ready) {
+      showComplaints.ready = true;
+      attachAddressSearch({ input: $('complaintAddress'), button: $('complaintAddressBtn'), results: $('complaintAddressResults'), onPick: r => {
+        state.complaintPick = r;
+        miniMap('complaintMap').setPoint(r.latitude, r.longitude);
+      } });
+    }
+  }
+  document.querySelectorAll('#complaintStatusSeg button').forEach(b => b.classList.toggle('active', b.dataset.status === state.complaintFilter.status));
+  showLoading('complaintsList');
+  const [list, mine, authors] = await Promise.all([
+    api.getComplaints(),
+    state.user ? api.myComplaintIds().catch(() => new Set()) : new Set(),
+    isLeader() ? api.adminListComplaints().catch(() => []) : [],
+  ]);
+  state.complaints = list;
+  state.myComplaints = mine;
+  state.complaintAuthors = Object.fromEntries(authors.map(a => [a.id, a.author]));
+  drawComplaints();
+}
+
+/** Клик върху картата → точка + адрес от обратното търсене (ако не стане — координатите като текст). */
+async function pickComplaintPoint(lat, lon) {
+  const fallback = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+  state.complaintPick = { label: fallback, latitude: lat, longitude: lon };
+  $('complaintAddress').value = fallback;
+  try {
+    const label = await reverseGeocode(lat, lon, getLanguage());
+    if (label && state.complaintPick?.latitude === lat) { state.complaintPick.label = label; $('complaintAddress').value = label; }
+  } catch { /* остават координатите */ }
+}
+
+function drawComplaints() {
+  const near = nearReady($('complaintsNearOnly'), $('complaintsNearInfo'), state.complaintFilter.near);
+  state.complaintFilter.near = near;
+  const byStatus = state.complaints.filter(c => !state.complaintFilter.status || c.status === state.complaintFilter.status);
+  const rows = near ? withinRadius(byStatus, c => c, home(), radius())
+    : byStatus.map(c => ({ item: c, distanceKm: undefined }));
+  renderComplaints($('complaintsList'), rows, { mine: state.myComplaints, isAdmin: isLeader(), authors: state.complaintAuthors });
+  $('complaintCount').textContent = t('complaints.count', { shown: rows.length, total: state.complaints.length });
+}
+
+document.querySelectorAll('#complaintStatusSeg button').forEach(b => b.addEventListener('click', () => {
+  state.complaintFilter.status = b.dataset.status;
+  document.querySelectorAll('#complaintStatusSeg button').forEach(x => x.classList.toggle('active', x === b));
+  drawComplaints();
+}));
+$('complaintsNearOnly').addEventListener('change', e => { state.complaintFilter.near = e.target.checked; drawComplaints(); });
+
+$('complaintForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target;
+  const pick = state.complaintPick;
+  const input = {
+    category: form.category.value, description: form.description.value.trim(),
+    address: (form.address.value || '').trim(), latitude: pick?.latitude, longitude: pick?.longitude,
+  };
+  if (showErrors(form, validateComplaint(input))) return;
+  const btn = form.querySelector('[type=submit]');
+  btn.disabled = true;
+  try {
+    await api.addComplaint(input);
+    toast('complaints.saved');
+    form.reset();
+    state.complaintPick = null;
+    miniMap('complaintMap').clear();
+    await showComplaints();
+  } catch (err) { showError(err); } finally { btn.disabled = false; }
+});
+
+$('complaintsList').addEventListener('click', async e => {
+  const del = e.target.closest('[data-delete-complaint]');
+  const save = e.target.closest('[data-save-complaint]');
+  try {
+    if (del) {
+      if (!confirm(t('complaints.confirmDelete'))) return;
+      await api.deleteComplaint(Number(del.dataset.deleteComplaint));
+      toast('complaints.deleted');
+      await showComplaints();
+    }
+    if (save) {
+      const id = save.dataset.saveComplaint;
+      await api.updateComplaint(Number(id), {
+        status: document.querySelector(`[data-status-for="${id}"]`).value,
+        admin_note: document.querySelector(`[data-note-for="${id}"]`).value.trim(),
+      });
+      toast('complaints.updated');
+      await showComplaints();
+    }
+  } catch (err) { showError(err); }
+});
+
+/* ================= Моето място (адрес + радиус, вижда се само от мен) ================= */
+
+function showMe() {
+  $('meNeedLogin').hidden = !!state.user;
+  $('meForm').hidden = !state.user;
+  if (!state.user) return;
+  const form = $('meForm');
+  const map = miniMap('meMap', (lat, lon) => pickMePoint(lat, lon));
+  if (!showMe.ready) {
+    showMe.ready = true;
+    attachAddressSearch({ input: $('meAddress'), button: $('meAddressBtn'), results: $('meAddressResults'), onPick: r => {
+      state.mePick = r;
+      miniMap('meMap').setPoint(r.latitude, r.longitude);
+      miniMap('meMap').setCircle(Number(form.radius.value));
+    } });
+  }
+  if (state.settings && !state.mePick) {
+    state.mePick = { label: state.settings.home_address, latitude: state.settings.home_lat, longitude: state.settings.home_lon };
+    $('meAddress').value = state.settings.home_address ?? '';
+    form.radius.value = state.settings.radius_km;
+  }
+  if (state.mePick) { map.setPoint(state.mePick.latitude, state.mePick.longitude); map.setCircle(Number(form.radius.value)); }
+}
+
+async function pickMePoint(lat, lon, label) {
+  state.mePick = { label: label ?? `${lat.toFixed(5)}, ${lon.toFixed(5)}`, latitude: lat, longitude: lon };
+  $('meAddress').value = state.mePick.label;
+  miniMap('meMap').setCircle(Number($('meForm').radius.value));
+  if (label) return;
+  try {
+    const found = await reverseGeocode(lat, lon, getLanguage());
+    if (found && state.mePick?.latitude === lat) { state.mePick.label = found; $('meAddress').value = found; }
+  } catch { /* остават координатите */ }
+}
+
+$('meGeoBtn').addEventListener('click', () => {
+  if (!navigator.geolocation) { toast('me.geoError'); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => { miniMap('meMap').setPoint(pos.coords.latitude, pos.coords.longitude); pickMePoint(pos.coords.latitude, pos.coords.longitude); },
+    () => toast('me.geoError'), { timeout: 10000 });
+});
+$('meForm').radius.addEventListener('input', e => { if (state.mePick) miniMap('meMap').setCircle(Math.min(100, Math.max(1, Number(e.target.value) || 10))); });
+
+$('meForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!state.mePick) { toast('me.pickFirst'); return; }
+  const radiusKm = Math.min(100, Math.max(1, Math.round(Number(e.target.radius.value) || 10)));
+  try {
+    state.settings = await api.saveMySettings({
+      home_address: ($('meAddress').value || state.mePick.label).slice(0, 300),
+      home_lat: state.mePick.latitude, home_lon: state.mePick.longitude, radius_km: radiusKm,
+    });
+    e.target.radius.value = radiusKm;
+    toast('me.saved');
+  } catch (err) { showError(err); }
+});
+$('meClearBtn').addEventListener('click', async () => {
+  try {
+    await api.clearMySettings();
+    state.settings = null; state.mePick = null;
+    $('meAddress').value = '';
+    miniMap('meMap').clear();
+    toast('me.cleared');
+  } catch (err) { showError(err); }
+});
+
 /* ================= Добави измерване / място ================= */
 
 function showAdd() {
@@ -572,6 +783,14 @@ function setAddTab(tab) {
       form.latitude.value = lat.toFixed(5);
       form.longitude.value = lon.toFixed(5);
     });
+    if (!setAddTab.addrReady) {     // ново място и по адрес, не само по координати
+      setAddTab.addrReady = true;
+      attachAddressSearch({ input: $('locAddress'), button: $('locAddressBtn'), results: $('locAddressResults'), onPick: r => {
+        form.latitude.value = r.latitude.toFixed(5);
+        form.longitude.value = r.longitude.toFixed(5);
+        setPickerPoint(r.latitude, r.longitude, 15);
+      } });
+    }
   }
 }
 document.querySelectorAll('[data-add-tab]').forEach(b => b.addEventListener('click', () => setAddTab(b.dataset.addTab)));
@@ -651,7 +870,7 @@ function renderAuthArea() {
   }
   const name = state.profile?.display_name ?? state.user.email;
   const role = isLeader() ? `<span class="role">${t('auth.leader')}</span>` : '';
-  el.innerHTML = `<span class="user">${escapeHtml(name)}</span>${role}<button id="logoutBtn" class="link-btn">${t('nav.logout')}</button>`;
+  el.innerHTML = `<a class="user" href="#me" title="${t('me.link')}">${escapeHtml(name)}</a>${role}<button id="logoutBtn" class="link-btn">${t('nav.logout')}</button>`;
   $('logoutBtn').onclick = async () => {
     try { await api.signOut(); toast('auth.loggedOut'); } catch (err) { showError(err); }
   };
@@ -663,6 +882,10 @@ async function handleAuthChange(user) {
   if (changed) state.profile = null;
   if (user && !state.profile) {
     try { state.profile = await api.getProfile(user.id); } catch (err) { console.warn('Няма профил', err); }
+  }
+  if (changed) {     // моят адрес — само за мен; при изход се забравя
+    state.settings = null; state.mePick = null;
+    if (user) { try { state.settings = await api.getMySettings(); } catch (err) { console.warn('Няма настройки', err); } }
   }
   renderAuthArea();
   if (changed) renderPage();          // правата се промениха — пренарисуваме бутоните
@@ -686,6 +909,7 @@ document.addEventListener('languagechange', () => {
   if (state.page === 'ventilation') showVentilation().catch(showError);
   if (state.page === 'admin') drawAdmin();
   if (state.page === 'location' && state.current) renderReliability();
+  if (state.page === 'complaints') drawComplaints();
 });
 
 $('menuBtn').addEventListener('click', () => $('mainNav').classList.toggle('open'));
