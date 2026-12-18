@@ -89,4 +89,15 @@ erDiagram
 | `admin_list_users()` | влезли потребители; отказва на всеки, който не е администратор | потребители с имейл и брой измервания (за административния панел) |
 | `set_user_role(target, new_role)` | както горе | смяна на роля; не позволява да премахнеш собствената си |
 
-В Етап 4 няма нови таблици. „Ръководител“ (`leader`) в базата = **администратор** в приложението.
+## Таблици, добавени след обратната връзка (Етап 4)
+| Таблица | Колони | Връзки |
+|---|---|---|
+| `complaints` | id, category (enum), description, address, latitude, longitude, status (new / in_progress / resolved), admin_note, created_by, created_at, updated_at | `created_by` → `profiles.id` (при изтрит профил → null) |
+| `user_settings` | user_id (PK), home_address, home_lat, home_lon, radius_km, updated_at | `user_id` → `profiles.id` (1 към 1, изтрива се с профила) |
+
+```mermaid
+erDiagram
+  profiles ||--o{ complaints : "подава"
+  profiles ||--o| user_settings : "моето място"
+```
+ „Ръководител“ (`leader`) в базата = **администратор** в приложението.

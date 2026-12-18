@@ -14,9 +14,11 @@
 ## Данни
 | Източник | Какво | Лиценз |
 |---|---|---|
+| [Nominatim](https://nominatim.org) (OpenStreetMap) | търсене на адрес ↔ координати | данни © сътрудниците на OpenStreetMap, ODbL; [правила за ползване](https://operations.osmfoundation.org/policies/nominatim/): ≤ 1 заявка/с, без търсене при всяка буква, посочен източник |
 | [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) | почасови PM2.5, PM10, NO₂, O₃ и температура | данни CC BY 4.0; модел **CAMS** на Copernicus Atmosphere Monitoring Service (ЕС) |
 | Тестови данни (`database/seed.sql`, `seed_v2.sql`) | 14 дни, 10 места, ~11 000 измервания + 4 засадени събития | създадени от нас за проверка на алгоритъма — **не са реални измервания** |
 | Сензор „в класната стая“ | CO₂ и шум | **симулация** (в seed), не реален сензор |
+| [Natural Earth](https://www.naturalearthdata.com) чрез [world-atlas](https://github.com/topojson/world-atlas) | граници на държавите — само за картата в демо видеото (в работната среда нямаше достъп до плочките на OpenStreetMap) | public domain (Natural Earth), ISC (world-atlas) |
 
 ## Прагове и наука
 - СЗО (WHO) Global Air Quality Guidelines, 2021 — PM2.5, PM10, NO₂, O₃: https://www.who.int/publications/i/item/9789240034228
